@@ -6,6 +6,14 @@ import org.json.JSONObject
 import java.io.File
 
 class ExtraPracticeTest {
+    @org.junit.Test fun speakerFollowsSelectedSentenceAndWholeModeInBothLanguages() {
+        for ((lines, separator) in listOf(listOf("First.", "Second.", "Third.") to " ", listOf("甲。", "乙。", "丙。") to "")) {
+            org.junit.Assert.assertEquals(lines[1], passageSample(lines, 1, false, separator) { it })
+            org.junit.Assert.assertEquals(lines.joinToString(separator), passageSample(lines, 1, true, separator) { it })
+            org.junit.Assert.assertEquals(lines[2], passageSample(lines, 2, false, separator) { it })
+        }
+    }
+
     @Test fun screenshotClockAnswerPassesWithoutAcceptingWrongTimesOrNegation() {
         val q = ExtraPracticeData.exercises.first { it.id == "exercise_routine" }.questions.first()
         listOf("I wake up at 7:00", "I wake up at 07:00", "I wake up at seven", "I wake up at seven o'clock", "I get up at 7:00").forEach {

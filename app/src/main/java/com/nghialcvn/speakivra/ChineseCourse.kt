@@ -88,7 +88,7 @@ internal fun chineseTokens(value: String): List<String> {
     val equivalentNumbers = numbers.replace(Regex("两(?=个|点|天|晚|碗|张|件|小时|百|千|人|年|月|本|位|次)"), "二")
     val folded = Normalizer.normalize(equivalentNumbers, Normalizer.Form.NFD)
         .replace(Regex("\\p{M}"), "").replace('đ', 'd')
-    return Regex("\\p{IsHan}|[a-z]+|[0-9]+|\\p{L}+").findAll(folded).map { it.value }.take(4097).toList()
+    return Regex("\\p{IsHan}|[a-z]+|[0-9]+|\\p{L}+").findAll(folded).flatMap { (expandedPlaceNames[it.value] ?: it.value).split(' ').asSequence() }.take(4097).toList()
 }
 internal fun matchChinese(reference: String, transcript: String?): ChineseMatch {
     val expected = chineseTokens(reference); val spoken = chineseTokens(transcript.orEmpty())

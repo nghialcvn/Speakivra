@@ -426,6 +426,22 @@ internal fun SpeakerChip(label: String, onClick: () -> Unit, modifier: Modifier 
     }
 }
 @Composable
+internal fun ColumnScope.PracticePanes(
+    question: @Composable ColumnScope.() -> Unit,
+    controls: @Composable ColumnScope.() -> Unit
+) {
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        val controlsHeight = maxHeight * .48f
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp), content = question)
+            Column(Modifier.fillMaxWidth().height(controlsHeight).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp), content = controls)
+        }
+    }
+}
+
+@Composable
 internal fun IllustratedRecordingButton(onClick: () -> Unit, active: Boolean) {
     Box(Modifier.size(110.dp).clip(CircleShape)
         .clickable(role = Role.Button, onClick = onClick)
@@ -515,7 +531,7 @@ internal fun PracticeScreen(lesson: Lesson, progress: LessonProgress, automatic:
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         PageHeading("Luyện nghe & nói", "${lessonLabel(lesson)} • Câu ${progress.phrase + 1}/${lesson.phrases.size}", onBack)
         StudioProgress((progress.phrase + 1f) / lesson.phrases.size)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        PracticePanes(question = {
             TwoChoices("Tự động", "Thủ công", automatic, onMode, Modifier.fillMaxWidth())
             StudioCard {
                 val colored = buildAnnotatedString {
@@ -532,6 +548,7 @@ internal fun PracticeScreen(lesson: Lesson, progress: LessonProgress, automatic:
                     fontSize = 16.sp, modifier = Modifier.fillMaxWidth())
                 PracticePlaybackControls(speed, translation, onListen, onSpeed, onTranslation)
             }
+        }, controls = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(15.dp)) {
                     IllustratedRecordingButton(onSpeak, active = capturePhase == "listening")
@@ -560,7 +577,7 @@ internal fun PracticeScreen(lesson: Lesson, progress: LessonProgress, automatic:
             if (p == NeonStudio) resultFooter()
             Text("Đối chiếu từ nhận dạng, chưa chấm phát âm.", fontSize = 12.sp, color = p.muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             if (capturePhase != "idle" || status.contains("không cung cấp âm thanh") || (!wordMatch.hasResult && status != "Nhấn Nghe mẫu để bắt đầu")) Text(status, fontSize = 12.sp, color = p.muted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        }
+        })
         val allowed = wordMatch.canContinue && capturePhase == "idle"
         CoralButton(if (!allowed) "Cần nói lại" else if (progress.phrase == lesson.phrases.lastIndex) "Sang hội thoại" else "Câu tiếp theo", enabled = allowed, chevron = allowed, onClick = onNext)
     }

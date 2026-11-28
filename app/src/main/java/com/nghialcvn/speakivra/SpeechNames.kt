@@ -26,3 +26,32 @@ internal fun selectNameHypothesis(candidates: List<String>, name: String?, prefi
     if (!introduction(first)) return first
     return choices.firstOrNull { introduction(it) && matchWords("My name is $name", full(it)).nameMatchesExactly } ?: first
 }
+
+private fun foldName(value: String) = Normalizer.normalize(value, Normalizer.Form.NFD)
+    .replace(Regex("\\p{M}+"), "").replace('Đ', 'D').replace('đ', 'd')
+
+private val namedPlaces = listOf("Đà Nẵng", "Hà Nội", "Hải Phòng", "Hạ Long", "Hội An", "Hồ Chí Minh", "Sa Pa", "Lào Cai")
+internal val spacedPlaceNames = namedPlaces.map { foldName(it).lowercase(java.util.Locale.ROOT) }.toSet()
+internal val expandedPlaceNames = spacedPlaceNames.associateBy { it.replace(" ", "") }
+private val latinName = Regex("""[\p{Lu}][\p{IsLatin}\p{M}]*(?:[ -]+[\p{Lu}][\p{IsLatin}\p{M}]*)*""")
+
+internal fun lessonNameHints(reference: String): List<String> {
+    val folded = foldName(reference)
+    val names = namedPlaces.filter { Regex("(?i)(?<![a-z])" + Regex.escape(foldName(it)) + "(?![a-z])").containsMatchIn(folded) } +
+        latinName.findAll(reference).filter { it.range.first > 0 || it.value.contains(' ') || it.value != foldName(it.value) }
+            .map { it.value }.filter { it != "I" }.toList()
+    return names.flatMap { listOf(it, foldName(it)) }.distinct().take(32)
+}
+
+internal fun selectLessonHypothesis(choices: List<String>, references: List<String>, chinese: Boolean, prefix: String): String? {
+    if (references.isEmpty()) return null
+    return choices.take(5).firstOrNull { value ->
+        val full = listOf(prefix, value).filter { it.isNotBlank() }.joinToString(" ")
+        value.isNotBlank() && references.any { ref ->
+            if (chinese) matchChinese(ref, full).exact else {
+                val match = matchWords(ref, full)
+                match.hasResult && match.incorrect == 0 && matchWords(full, ref).incorrect == 0
+            }
+        }
+    }
+}

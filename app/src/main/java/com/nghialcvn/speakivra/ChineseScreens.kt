@@ -105,22 +105,24 @@ internal fun ChineseCourseScreen(preferences: SharedPreferences, learner: Learne
         }
     }
     BackHandler { back() }
+    var speechReferences by remember { mutableStateOf(emptyList<String>()) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val requested = pendingPermission; pendingPermission = false
         if (granted && requested && owner?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) == true)
-            capture.start(languageTag = "zh-CN", maximumMillis = if (mode == "read" && wholeReading) 240000 else 60000)
+            capture.start(languageTag = "zh-CN", maximumMillis = if (mode == "read" && wholeReading) 240000 else 60000, expected = speechReferences)
         else if (!granted && requested) status = "Cần cấp quyền micro để luyện nói tiếng Trung."
     }
     fun speak(text: String) {
         pendingPermission = false; capture.cancel(discardRecording = false)
         playback.speakMandarin(text, speed, voiceId, LearningOptions.repeats(preferences))
     }
-    fun listen() {
+    fun listen(references: List<String>) {
         if (phase == "listening") { capture.stop(); return }
         if (phase != "idle" || pendingPermission) return
         clearSpeech()
+        speechReferences = references
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
-            capture.start(languageTag = "zh-CN", maximumMillis = if (mode == "read" && wholeReading) 240000 else 60000)
+            capture.start(languageTag = "zh-CN", maximumMillis = if (mode == "read" && wholeReading) 240000 else 60000, expected = speechReferences)
         else { pendingPermission = true; permission.launch(Manifest.permission.RECORD_AUDIO) }
     }
     if (voiceDialog) AlertDialog(onDismissRequest = { voiceDialog = false }, title = { Text("Giọng tiếng Trung") },
@@ -344,7 +346,8 @@ internal fun ChineseCourseScreen(preferences: SharedPreferences, learner: Learne
                 var typedResult by remember(topic.id, mode, item) { mutableStateOf<Boolean?>(null) }
                 var reveal by remember(topic.id, mode, item) { mutableStateOf(false) }
                 Column(Modifier.fillMaxSize().testTag("zh-practice")) {
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    PracticePanes(question = {
+                        Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         PageHeading(if (mode == "repeat") "Luyện nghe & nói" else modeTitle(mode), "${topic.title} • ${index + 1}/${lines.size}", ::back)
                         StudioProgress((index + 1f) / lines.size)
                         if (mode == "repeat") {
@@ -406,9 +409,23 @@ internal fun ChineseCourseScreen(preferences: SharedPreferences, learner: Learne
                                 TextButton(onClick = { showPinyin = !showPinyin }) { Text(if (showPinyin) "Ẩn Pinyin" else "Hiện Pinyin") }
                                 TextButton(onClick = { clearSpeech(); voiceDialog = true }) { Text("Giọng đọc") }
                             }
+                        } else {
+                            if (mode == "chat") FilterChip(automatic, onClick = {
+                                clearSpeech(); automatic = !automatic; preferences.edit().putBoolean("zh_automatic_mode", automatic).apply()
+                            }, label = { Text("Tự động nghe mẫu") })
+                            if (mode != "exercise") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(selected = showPinyin, onClick = { showPinyin = !showPinyin }, label = { Text("Pinyin") })
+                                FilterChip(selected = showMeaning, onClick = { showMeaning = !showMeaning }, label = { Text("Nghĩa tiếng Việt") })
+                            }
+                            Text(topic.tip, color = studio.muted, fontSize = 13.sp)
+                        }
+                        }
+                    }, controls = {
+                        Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (mode == "repeat") {
                             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(15.dp)) {
-                                    IllustratedRecordingButton(::listen, active = phase == "listening")
+                                    IllustratedRecordingButton({ listen(referenceTexts) }, active = phase == "listening")
                                 }
                                 Text(captureLabel(phase, if (finalTranscript == null) "Chạm để nói" else "Chạm để nói lại"), color = studio.muted)
                             }
@@ -437,17 +454,9 @@ internal fun ChineseCourseScreen(preferences: SharedPreferences, learner: Learne
                                 }
                             }
                         } else {
-                            if (mode == "chat") FilterChip(automatic, onClick = {
-                                clearSpeech(); automatic = !automatic; preferences.edit().putBoolean("zh_automatic_mode", automatic).apply()
-                            }, label = { Text("Tự động nghe mẫu") })
-                            if (mode != "exercise") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(selected = showPinyin, onClick = { showPinyin = !showPinyin }, label = { Text("Pinyin") })
-                                FilterChip(selected = showMeaning, onClick = { showMeaning = !showMeaning }, label = { Text("Nghĩa tiếng Việt") })
-                            }
-                            Text(topic.tip, color = studio.muted, fontSize = 13.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 OutlinedButton(onClick = { speak(line.hanzi) }, enabled = phase == "idle") { Text("Nghe mẫu") }
-                                Microphone(onClick = ::listen, active = phase == "listening")
+                                Microphone(onClick = { listen(referenceTexts) }, active = phase == "listening")
                                 Text(captureLabel(phase, "Nói"), fontSize = 13.sp)
                             }
                         }
@@ -470,7 +479,8 @@ internal fun ChineseCourseScreen(preferences: SharedPreferences, learner: Learne
                         }
                         if (mode == "repeat") Text("Đối chiếu chữ nhận dạng, chưa chấm thanh điệu.", fontSize = 12.sp, color = studio.muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                         else Text("Đối chiếu chữ Hán và tên Latin; chưa chấm thanh điệu. Nghe/nói cần sai dưới 60% và giữ đúng từ phủ định. Bài dịch cần khớp toàn bộ đáp án mẫu.", fontSize = 12.sp, color = studio.muted)
-                    }
+                        }
+                    })
                     CoralButton(if (mode == "repeat" && !accepted) "Cần nói lại" else if (index == lines.lastIndex) "Hoàn thành phần này" else "Câu tiếp theo",
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp).testTag("zh-next"),
                         chevron = mode == "repeat" && accepted, enabled = accepted || (phase == "idle" && typedResult == true), onClick = {

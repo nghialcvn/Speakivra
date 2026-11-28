@@ -4,6 +4,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SpeechNamesTest {
+    @Test fun accentedNamesPlacesAndActualProviderAlternatives() {
+        val ref = "I have visited Da Nang twice."
+        assertTrue("Đà Nẵng" in lessonNameHints(ref))
+        assertEquals("I have visited Danang twice", selectLessonHypothesis(
+            listOf("I have a v69 twice", "I have visited Danang twice"), listOf(ref), false, ""))
+        assertNull(selectLessonHypothesis(listOf("I have a v69 twice"), listOf(ref), false, ""))
+        assertTrue(matchChinese("我叫Trần Nghĩa。", "我叫Tran Nghia").exact)
+        assertTrue(matchChinese("我去Đà Nẵng。", "我去Danang").exact)
+        assertEquals("Tran Nghia", selectLessonHypothesis(listOf("India", "Tran Nghia"),
+            listOf("我叫Trần Nghĩa。"), true, "我叫"))
+    }
     @Test fun screenshotMismatchStillPassesAtSeventyFiveWithoutRewritingName() {
         val result = matchWords("My name is Nghĩa.", "my name is India")
         assertEquals(75, result.matchPercent)

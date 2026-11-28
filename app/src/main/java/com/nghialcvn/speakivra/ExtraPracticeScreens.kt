@@ -100,7 +100,7 @@ internal fun PassagePracticeScreen(item: ReadingPassage, selected: Int, whole: B
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PageHeading("Luyện nói theo đoạn văn", "${item.level} • ${item.topic}", onBack)
         StudioProgress((selected + 1f) / item.sentences.size)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        PracticePanes(question = {
             TwoChoices("Từng câu", "Cả đoạn", !whole, { onWhole(!it) }, Modifier.fillMaxWidth())
             StudioCard(contentPadding = 10.dp, spacing = 4.dp) {
                 Text(item.title, fontSize = 21.sp, lineHeight = 26.sp, fontWeight = FontWeight.ExtraBold)
@@ -161,13 +161,14 @@ internal fun PassagePracticeScreen(item: ReadingPassage, selected: Int, whole: B
                     }
                 }
             }
+        }, controls = {
             ExtraMicrophone(phase, if (whole) "Chạm để đọc cả đoạn" else "Chạm để đọc câu đang chọn", onSpeak)
             SpokenResult(learner, if (phase == "idle") finalTranscript.orEmpty() else transcript,
                 if (phase == "idle" && result.hasResult) result.canContinue else null,
                 reference = if (phase == "idle") { if (whole) item.english else sentence.english } else null)
             if (result.hasResult) Text("Khớp ${result.correct}/${result.tokens.size} từ · ${result.matchPercent}%", color = if (result.incorrect == 0) p.correctWord else p.incorrectWord, fontSize = 13.sp, lineHeight = 16.sp)
             if (status.isNotBlank() && (phase != "idle" || finalTranscript.isNullOrBlank())) Text(status, color = p.muted, fontSize = 12.sp, lineHeight = 15.sp)
-        }
+        })
         if (!whole) {
             CoralButton(if (result.canContinue && phase == "idle") "Câu tiếp theo" else "Luyện cả đoạn",
                 chevron = false, labelColor = if (p == NeonStudio) Color(0xFF071B3F) else null,
@@ -189,7 +190,7 @@ internal fun SpeakingExerciseScreen(item: SpeakingExercise, selected: Int, compl
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PageHeading("Tiếng Anh nói thế nào?", "${item.level} • ${item.topic} • Câu ${selected + 1}/${item.questions.size}", onBack)
         StudioProgress((selected + 1f) / item.questions.size)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        PracticePanes(question = {
             item.questions.forEachIndexed { index, row ->
                 val active = index == selected
                 val saved = row.id in completed && !active
@@ -225,6 +226,7 @@ internal fun SpeakingExerciseScreen(item: SpeakingExercise, selected: Int, compl
                         }
                 }
             }
+        }, controls = {
             ExtraMicrophone(phase, if (accepted) "Chạm để nói lại" else "Chạm để trả lời", onSpeak)
             SpokenResult(learner, if (phase == "idle") finalTranscript.orEmpty() else transcript,
                 if (phase == "idle" && !finalTranscript.isNullOrBlank()) accepted else null,
@@ -237,7 +239,7 @@ internal fun SpeakingExerciseScreen(item: SpeakingExercise, selected: Int, compl
                     color = if (accepted) p.correctWord else p.incorrectWord, fontSize = 13.sp, lineHeight = 16.sp)
             }
             if (status.isNotBlank() && (phase != "idle" || finalTranscript.isNullOrBlank())) Text(status, color = p.muted, fontSize = 12.sp, lineHeight = 15.sp)
-        }
+        })
         CoralButton(if (accepted) "Câu tiếp theo" else "Cần nói lại", enabled = accepted, chevron = false,
             labelColor = if (p == NeonStudio) Color(0xFF071B3F) else null, onClick = onNext)
     }

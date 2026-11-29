@@ -181,7 +181,7 @@ internal fun SpeakingExerciseScreen(item: SpeakingExercise, selected: Int, compl
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PageHeading("Tiếng Anh nói thế nào?", "${item.level} • ${item.topic} • Câu ${selected + 1}/${item.questions.size}", onBack)
         StudioProgress((selected + 1f) / item.questions.size)
-        PracticePanes(question = {
+        PracticePanes(compact = true, question = {
             item.questions.forEachIndexed { index, row ->
                 val active = index == selected
                 val saved = row.id in completed && !active
@@ -218,26 +218,23 @@ internal fun SpeakingExerciseScreen(item: SpeakingExercise, selected: Int, compl
                 }
             }
         }, controls = {
-            ExtraMicrophone(phase, if (accepted) "Chạm để nói lại" else "Chạm để trả lời", onSpeak)
-            SpokenResult(learner, if (phase == "idle") finalTranscript.orEmpty() else transcript,
-                if (phase == "idle" && !finalTranscript.isNullOrBlank()) accepted else null,
-                reference = if (phase == "idle") evaluation.reference else null)
-            if (!finalTranscript.isNullOrBlank() && phase == "idle") Row(
-                Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically) {
-                if (accepted) StudioIcon("check", Modifier.size(19.dp).padding(end = 4.dp), p.correctWord)
-                Text(if (accepted) "Cách diễn đạt phù hợp" else "Chưa khớp đáp án mẫu. Hãy nghe và thử lại nhé.",
-                    color = if (accepted) p.correctWord else p.incorrectWord, fontSize = 13.sp, lineHeight = 16.sp)
+            RecordStrip(phase, onSpeak)
+            if (!finalTranscript.isNullOrBlank() && phase == "idle") {
+                SpokenResult(learner, finalTranscript, accepted, reference = evaluation.reference) {
+                    Text("Khớp ${evaluation.words.correct}/${evaluation.words.tokens.size} từ · ${evaluation.words.matchPercent}%",
+                        color = if (accepted) p.correctWord else p.incorrectWord, fontSize = 13.sp)
+                    Text(if (accepted) "✓ Có thể chuyển câu" else "Hãy nghe mẫu và nói lại nhé", fontSize = 13.sp)
+                }
             }
             if (status.isNotBlank() && (phase != "idle" || finalTranscript.isNullOrBlank())) Text(status, color = p.muted, fontSize = 12.sp, lineHeight = 15.sp)
         })
-        CoralButton(if (accepted) "Câu tiếp theo" else "Cần nói lại", enabled = accepted, chevron = false,
+        if (!finalTranscript.isNullOrBlank() && phase == "idle") CoralButton(if (accepted) "Câu tiếp theo" else "Cần nói lại", enabled = accepted, chevron = false,
             labelColor = if (p == NeonStudio) Color(0xFF071B3F) else null, onClick = onNext)
     }
 }
 
 @Composable
-private fun ExtraOutline(label: String, onClick: () -> Unit, speaker: Boolean = false, bulb: Boolean = false) {
+internal fun ExtraOutline(label: String, onClick: () -> Unit, speaker: Boolean = false, bulb: Boolean = false) {
     Row(Modifier.clip(RoundedCornerShape(8.dp))
         .border(1.dp, studio.border, RoundedCornerShape(8.dp))
         .clickable(role = Role.Button, onClick = onClick).heightIn(min = 32.dp)

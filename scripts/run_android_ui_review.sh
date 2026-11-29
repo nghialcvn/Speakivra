@@ -69,6 +69,7 @@ PY
     free -m >> ui-diagnostics/host-memory-by-test.txt
 }
 
+run_check ExtraPracticeFlowTest 3
 run_check 'CheckInRefinementUiTest#pickerUsesTwoToOneLockupAndShineOnlyChangesLetterPixels' 1
 run_check 'CheckInRefinementUiTest#grayStripPersistsCheckInAndAvatarHandsOverlapItsTop' 1
 run_check 'CheckInRefinementUiTest#allSixSelectedAvatarsKeepTheirHandsOnTheDarkStrip' 1
@@ -86,11 +87,12 @@ run_check AccountDraftFlowTest 1
 run_check FreshInstallLearnerTest 1
 run_check 'ApprovedUiTest#approvedDiamondRewardsAndResume' 1
 run_check SparkAccountIntegrationTest 1
-run_check ExtraPracticeFlowTest 3
 python3 - <<'PY'
 from pathlib import Path
 rows = [line.split() for line in Path("ui-diagnostics/counts.txt").read_text().splitlines()]
 assert len(rows) == 18, rows
+# Keep the existing group assertions in their original order after running the regression first.
+rows.sort(key=lambda row: row[0] == 'ExtraPracticeFlowTest')
 assert all(int(count) == 1 for _, count in rows[:4]), rows
 assert rows[4][0] == "ChineseCourseFlowTest" and int(rows[4][1]) >= 6, rows
 assert rows[5][0] == "LanguageAreaFlowTest" and int(rows[5][1]) >= 3, rows

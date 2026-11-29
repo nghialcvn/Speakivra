@@ -155,14 +155,14 @@ class ChineseCourseFlowTest {
             shot("199-mandarin-practice-controls")
             ui.onNodeWithTag("zh-next").assertIsNotEnabled()
             ui.onNodeWithContentDescription("Nói và nhận dạng").performScrollTo().performClick()
-            ui.waitUntil(15000) { ui.onAllNodesWithText("Khác từ phủ định • Cần nói lại để giữ đúng nghĩa").fetchSemanticsNodes().isNotEmpty() }
+            ui.waitUntil(15000) { ui.onAllNodesWithText("Khác từ phủ định · Cần nói lại để giữ đúng nghĩa").fetchSemanticsNodes().isNotEmpty() }
             ui.onNodeWithTag("zh-next").assertIsNotEnabled()
             fixture("answer", "我叫Linh")
             ui.onNodeWithContentDescription("Nói và nhận dạng").performScrollTo().performClick()
-            ui.waitUntil(15000) { ui.onAllNodesWithText("Khớp 3/3 đơn vị • 100%").fetchSemanticsNodes().isNotEmpty() }
+            ui.waitUntil(15000) { ui.onAllNodesWithText("Khớp 3/3 đơn vị · 100%").fetchSemanticsNodes().isNotEmpty() }
             assertEquals("zh-CN", fixture("stats").getString("language"))
             ui.onNodeWithTag("zh-next").assertIsEnabled()
-            ui.onNodeWithText("Khớp 3/3 đơn vị • 100%").performScrollTo().assertIsDisplayed()
+            ui.onNodeWithText("Khớp 3/3 đơn vị · 100%").performScrollTo().assertIsDisplayed()
             shot("165-chinese-recognition-protocol-fixture")
             ui.onNodeWithTag("zh-next").performClick()
             ui.onNodeWithTag("zh-next").assertIsNotEnabled()

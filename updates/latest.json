@@ -1,23 +1,23 @@
 {
   "release": {
-    "tag_name": "v1.3.6-beta",
+    "tag_name": "v1.3.7-beta",
     "draft": false,
-    "body": "# Speakivra 1.3.6 Beta\n\n- Nút loa ở chế độ Câu phát câu đang chọn. Chuyển sang Đoạn để nghe toàn bài đọc.\n- Thanh mic gọn, nút A/M hoặc Câu/Đoạn cạnh nút dịch, mẹo và từ vựng có thể thu gọn trên cả hai ngôn ngữ.\n",
+    "body": "Speakivra 1.3.7\n\n- Đọc nguyên văn, phiên âm và bản dịch tiếng Anh. Thêm ẩn phiên âm và chọn giọng đọc.\n- Khung câu và đoạn tiếng Trung dễ phân biệt tiêu đề và nội dung.\n- Mở ba bài đầu mỗi cấp A1, A2 và B1. Các bài sau mở theo thứ tự.\n",
     "assets": [
       {
-        "name": "Speakivra-v1.3.6-release.apk",
-        "browser_download_url": "https://github.com/nghialcvn/Speakivra/releases/download/v1.3.6-beta/Speakivra-v1.3.6-release.apk",
-        "size": 22198775,
-        "digest": "sha256:cf69e75119858cf1666fa4faf90c525be184bdc4b24dbc671fa0e0b9e35788ea"
+        "name": "Speakivra-v1.3.7-release.apk",
+        "browser_download_url": "https://github.com/nghialcvn/Speakivra/releases/download/v1.3.7-beta/Speakivra-v1.3.7-release.apk",
+        "size": 22215155,
+        "digest": "sha256:2ca3547916fa01ab48396b501e3366c07c9bbf95d9ac940384819a5665262386"
       }
     ]
   },
   "metadata": {
     "applicationId": "com.nghialcvn.speakivra",
-    "versionCode": 56,
-    "versionName": "1.3.6",
-    "apkName": "Speakivra-v1.3.6-release.apk",
-    "apkSha256": "cf69e75119858cf1666fa4faf90c525be184bdc4b24dbc671fa0e0b9e35788ea",
+    "versionCode": 57,
+    "versionName": "1.3.7",
+    "apkName": "Speakivra-v1.3.7-release.apk",
+    "apkSha256": "2ca3547916fa01ab48396b501e3366c07c9bbf95d9ac940384819a5665262386",
     "signingCertificateSha256": "e9268f42fed4c706722c249111e5db91b21d5c3da7f16d5b4c98b9d257ae2b35"
   }
 }

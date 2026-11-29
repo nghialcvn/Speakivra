@@ -4,13 +4,25 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SpeechNamesTest {
+    @Test fun placeContextOnlySelectsAnActualCompleteProviderAlternative() {
+        val reference = "I have visited Da Nang twice."
+        val wrong = "I have visited Diamond twice"
+        val actual = "I have visited Đà Nẵng twice"
+        assertEquals(actual, selectContextHypothesis(listOf(wrong, actual), null, reference))
+        assertEquals(wrong, selectContextHypothesis(listOf(wrong), null, reference))
+        assertEquals(wrong, selectContextHypothesis(listOf(wrong, "I have visited Da Nang three times"), null, reference))
+        assertTrue(matchWords(reference, actual).matched.all { it })
+        val hints = speechContextHints(null, "I have visited Đà Nẵng twice.")
+        assertTrue(reference in hints)
+        assertTrue("I have visited Đà Nẵng twice." in hints)
+    }
     @Test fun screenshotMismatchStillPassesAtSeventyFiveWithoutRewritingName() {
         val result = matchWords("My name is Nghĩa.", "my name is India")
         assertEquals(75, result.matchPercent)
         assertEquals(listOf(true, true, true, false), result.matched)
         assertFalse(result.nameMatchesExactly)
         assertTrue(result.canContinue)
-        assertFalse(matchWords("one two three four five", "one two").canContinue)
+        assertTrue(matchWords("one two three four five", "one two").canContinue)
         assertFalse(matchWords("My name is Nghĩa.", null).canContinue)
         assertTrue(matchWords("My name is Nghĩa.", "My name is Nghia").matched.all { it })
     }

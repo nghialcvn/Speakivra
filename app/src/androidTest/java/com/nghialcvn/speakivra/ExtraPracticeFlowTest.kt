@@ -78,13 +78,13 @@ class ExtraPracticeFlowTest {
             it.start <= at && it.end >= at + word.length && it.item.color == expected
         })
     }
-    @Test fun clockAnswerShowsWordFeedbackAndUnlocksOnlyTheCorrectTime() = provider {
+    @Test fun partialClockAnswerKeepsWrongWordsColoredAndUnlocksAtTheSharedThreshold() = provider {
         ui.startLocalStudy()
         ui.openLessonHub()
         ui.onNodeWithText("Tiếng Anh nói thế nào?").performScrollTo().performClick()
         ui.onNodeWithText("Sinh hoạt hằng ngày", substring = false).performScrollTo().performClick()
         answer("I wake up at 8:00")
-        ui.onNodeWithText("Cần nói lại").assertIsNotEnabled()
+        ui.onNodeWithText("Câu tiếp theo").assertIsEnabled()
         assertWordColor("I wake up at 8:00", "wake", NeonStudio.correctWord)
         assertWordColor("I wake up at 8:00", "8:00", NeonStudio.incorrectWord)
         ui.onNodeWithText("Nghe đáp án").performScrollTo().performClick()
@@ -151,9 +151,9 @@ class ExtraPracticeFlowTest {
         ui.onNodeWithText("Nghe đáp án").performClick()
         ui.onNodeWithText("Cần nói lại").assertIsNotEnabled()
         answer("Could I not have the bill please")
-        ui.onNodeWithText("Cần nói lại").assertIsNotEnabled()
+        ui.onNodeWithText("Câu tiếp theo").assertIsEnabled()
         answer("Could I have the bill, please?")
-        ui.onNodeWithText("Cách diễn đạt phù hợp").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Đạt ngưỡng chuyển câu").performScrollTo().assertIsDisplayed()
         ui.onNodeWithContentDescription("Nghe lại giọng vừa ghi").assertIsEnabled().performClick()
         ui.onNodeWithText("Tính tiền giúp mình.").performScrollTo()
         shot("42-neon-speaking-exercise")

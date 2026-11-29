@@ -33,6 +33,7 @@ internal class SpeechCapture(
     private var locale = "en-US"
     private var nameHints = arrayListOf<String>()
     private var learnerName: String? = null
+    private var expectedText: String? = null
     private var endpointSilenceMillis = 1400
     private var maximumAttemptMillis = 60000
     val hasRecording get() = audio.available
@@ -40,14 +41,15 @@ internal class SpeechCapture(
     fun replay() {
         if (phase == "idle") audio.play { update("idle", null, "Không phát được bản ghi. Hãy nói lại.") }
     }
-    fun start(languageTag: String = "en-US", silenceMillis: Int = 1400, properName: String? = null, maximumMillis: Int = 60000) {
+    fun start(languageTag: String = "en-US", silenceMillis: Int = 1400, properName: String? = null, maximumMillis: Int = 60000, expectedText: String? = null) {
         require(languageTag in setOf("en-US", "en-GB", "zh-CN"))
         val token = session.begin() ?: return
         audio.clear(); recordingChanged(false)
         maximumAttemptMillis = maximumMillis.coerceIn(60000, MAX_SPEECH_ATTEMPT_MILLIS)
         locale = languageTag
         learnerName = properName
-        nameHints = speechNameHints(properName)
+        this.expectedText = expectedText
+        nameHints = speechContextHints(properName, expectedText)
         endpointSilenceMillis = silenceMillis.coerceIn(1400, 4000)
         update("listening", "", "Đang mở micro…")
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -219,8 +221,8 @@ internal class SpeechCapture(
             armTimeout(token, 15_000)
         }
     }
-    private fun words(bundle: Bundle?, prefix: String = "") = selectNameHypothesis(
-        bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty(), learnerName, prefix)
+    private fun words(bundle: Bundle?, prefix: String = "") = selectContextHypothesis(
+        bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty(), learnerName, expectedText, prefix)
     private fun armTimeout(token: Long, delay: Long) {
         timeout?.let(handler::removeCallbacks)
         timeout = Runnable {

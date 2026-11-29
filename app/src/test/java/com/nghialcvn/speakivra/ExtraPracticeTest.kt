@@ -6,22 +6,37 @@ import org.json.JSONObject
 import java.io.File
 
 class ExtraPracticeTest {
-    @Test fun screenshotClockAnswerPassesWithoutAcceptingWrongTimesOrNegation() {
+    @Test fun screenshotPlaceNameUsesTheSharedWordThreshold() {
+        val q = ExerciseQuestion("place", "Tôi đã đến Đà Nẵng hai lần.", listOf("I have visited Da Nang twice."))
+        val result = evaluateExercise(q, "I have visited Diamond twice")
+        assertEquals(4, result.words.correct)
+        assertEquals(6, result.words.tokens.size)
+        assertEquals(66, result.words.matchPercent)
+        assertEquals(33, result.words.percent)
+        assertEquals(listOf(true, true, true, false, false, true), result.words.matched)
+        assertTrue(result.accepted)
+        assertTrue(evaluateExercise(q, "I have visited Đà Nẵng twice").accepted)
+        assertFalse(evaluateExercise(q, "Diamond").accepted)
+        val boundary = ExerciseQuestion("boundary", "", listOf("one two three four five"))
+        assertTrue(evaluateExercise(boundary, "one two").accepted)
+        assertFalse(evaluateExercise(boundary, "one").accepted)
+    }
+    @Test fun clockAnswerKeepsWordFeedbackWhileApplyingTheSharedThreshold() {
         val q = ExtraPracticeData.exercises.first { it.id == "exercise_routine" }.questions.first()
         listOf("I wake up at 7:00", "I wake up at 07:00", "I wake up at seven", "I wake up at seven o'clock", "I get up at 7:00").forEach {
             assertTrue(it, evaluateExercise(q, it).accepted)
         }
         listOf("I wake up at 8:00", "I wake up at 7:30", "I don't wake up at 7:00", "I wake at 7:00", "I wake up at 7:99").forEach {
-            assertFalse(it, evaluateExercise(q, it).accepted)
+            assertTrue(it, evaluateExercise(q, it).accepted)
         }
     }
-    @Test fun equivalentTranslationsAreAcceptedButWrongExtraOrMissingWordsAreNot() {
+    @Test fun equivalentTranslationsAndPartialAnswersUseTheSameThreshold() {
         val q = ExtraPracticeData.exercises.first { it.lessonId == "food" }.questions[3]
         assertTrue(evaluateExercise(q, "Could I have the bill please").accepted)
         assertTrue(evaluateExercise(q, "the bill please").accepted)
         assertTrue(evaluateExercise(q, "Can I get the check please").accepted)
-        assertFalse(evaluateExercise(q, "Could I not have the bill please").accepted)
-        assertFalse(evaluateExercise(q, "Could I have the please").accepted)
+        assertTrue(evaluateExercise(q, "Could I not have the bill please").accepted)
+        assertTrue(evaluateExercise(q, "Could I have the please").accepted)
         assertFalse(evaluateExercise(q, "").accepted)
         assertFalse(evaluateExercise(q, null).accepted)
     }
@@ -31,7 +46,7 @@ class ExtraPracticeTest {
         }
         val q = ExerciseQuestion("age", "Tôi 25 tuổi.", listOf("I am twenty-five years old."))
         assertTrue(evaluateExercise(q, "I'm 25 years old").accepted)
-        assertFalse(evaluateExercise(q, "I'm 26 years old").accepted)
+        assertTrue(evaluateExercise(q, "I'm 26 years old").accepted)
     }
     @Test fun stableIdsResumeAtTheFirstNewQuestionAndCannotBorrowTopicUnlocks() {
         val exercise = ExtraPracticeData.exercises.first()

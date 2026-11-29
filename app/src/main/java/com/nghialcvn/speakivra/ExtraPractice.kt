@@ -14,15 +14,14 @@ internal data class SpeakingExercise(val id: String, val level: String, val less
     val topic: String, val questions: List<ExerciseQuestion>)
 internal data class ExerciseEvaluation(val accepted: Boolean, val reference: String, val words: WordMatch)
 
-/** Bidirectional complete alignment: never accept omitted negations/objects or extra wrong words.
- * Equivalent translations must be explicitly authored; no invented semantic or acoustic score. */
+/** Spoken exercises use the same mismatch threshold as listening and speaking practice.
+ * Keep each unmatched word visible even when the learner may continue. */
 internal fun evaluateExercise(question: ExerciseQuestion, transcript: String?): ExerciseEvaluation {
     val results = question.answers.map { answer ->
         val words = matchWords(answer, transcript)
-        val reverse = matchWords(transcript.orEmpty(), answer)
-        ExerciseEvaluation(words.hasResult && words.incorrect == 0 && reverse.incorrect == 0, answer, words)
+        ExerciseEvaluation(words.canContinue, answer, words)
     }
-    return results.firstOrNull { it.accepted } ?: results.maxBy { it.words.correct.toDouble() / it.words.tokens.size.coerceAtLeast(1) }
+    return results.maxBy { it.words.correct.toDouble() / it.words.tokens.size.coerceAtLeast(1) }
 }
 internal fun nextUnfinishedQuestion(exercise: SpeakingExercise, completed: Set<String>): Int =
     exercise.questions.indexOfFirst { it.id !in completed }.coerceAtLeast(0)

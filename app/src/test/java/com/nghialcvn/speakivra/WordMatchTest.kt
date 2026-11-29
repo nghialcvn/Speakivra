@@ -14,7 +14,7 @@ class WordMatchTest {
         assertEquals(2, some.correct)
         assertEquals(40, some.matchPercent)
         assertEquals(60, some.percent)
-        assertFalse(some.canContinue)
+        assertTrue(some.canContinue)
         assertEquals(0, matchWords("", null).matchPercent)
     }
     @Test fun approvedExamplesColorReferenceWordsAndGateNext() {
@@ -28,8 +28,9 @@ class WordMatchTest {
         assertEquals(75, fail.percent)
         assertFalse(fail.canContinue)
     }
-    @Test fun sixtyPercentExactlyIsBlocked() {
-        assertFalse(matchWords("one two three four five", "one two").canContinue)
+    @Test fun onlyMoreThanSixtyPercentIncorrectIsBlocked() {
+        assertTrue(matchWords("one two three four five", "one two").canContinue)
+        assertFalse(matchWords("one two three four five", "one").canContinue)
         assertTrue(matchWords("one two three four five", "one two three").canContinue)
         assertTrue(matchWords("one two three four", "one two").canContinue)
     }

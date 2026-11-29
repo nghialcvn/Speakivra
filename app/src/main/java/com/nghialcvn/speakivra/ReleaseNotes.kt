@@ -3,6 +3,9 @@ package com.nghialcvn.speakivra
 /** Installed-version notes are bundled with that APK, independent of a newer online release. */
 internal object InstalledReleaseNotes {
     private val notes = mapOf(
+        "1.3.8" to listOf(
+            "speaker" to "Thanh mic gọn cho Tiếng Anh nói thế nào? và Việt → Trung. Sau khi trả lời, nghe lại giọng vừa thu trong thẻ kết quả.",
+            "book" to "Danh sách câu Việt → Trung có gợi ý, nghe đáp án và nhập chữ Hán."),
         "1.3.7" to listOf(
             "book" to "Đọc đoạn tiếng Anh theo nguyên văn, phiên âm và bản dịch. Có thể ẩn phiên âm và chọn giọng đọc.",
             "layers" to "Khung luyện đọc tiếng Trung theo câu hoặc đoạn. A1, A2 và B1 mở sẵn ba bài đầu, các bài sau mở theo thứ tự."),

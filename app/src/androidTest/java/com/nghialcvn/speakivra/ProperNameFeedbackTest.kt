@@ -51,7 +51,7 @@ class ProperNameFeedbackTest {
     }
     @Test fun incompleteOrLowMatchingSpeechStaysLockedAndAccentlessNameMatches() {
         render(null)
-        ui.onNodeWithText("Cần nói lại").assertIsNotEnabled()
+        ui.onNodeWithText("Cần nói lại").assertDoesNotExist()
         render("my family likes music")
         ui.onNodeWithText("Cần nói lại").assertIsNotEnabled()
         render("My name is Nghia")

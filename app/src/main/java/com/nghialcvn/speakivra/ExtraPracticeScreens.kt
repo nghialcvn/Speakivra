@@ -233,7 +233,7 @@ internal fun SpeakingExerciseScreen(item: SpeakingExercise, selected: Int, compl
                 Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically) {
                 if (accepted) StudioIcon("check", Modifier.size(19.dp).padding(end = 4.dp), p.correctWord)
-                Text(if (accepted) "Cách diễn đạt phù hợp" else "Chưa khớp đáp án mẫu. Hãy nghe và thử lại nhé.",
+                Text(if (accepted) "Đạt ngưỡng chuyển câu" else "Sai trên 60% số từ. Hãy nghe và thử lại nhé.",
                     color = if (accepted) p.correctWord else p.incorrectWord, fontSize = 13.sp, lineHeight = 16.sp)
             }
             if (status.isNotBlank() && (phase != "idle" || finalTranscript.isNullOrBlank())) Text(status, color = p.muted, fontSize = 12.sp, lineHeight = 15.sp)

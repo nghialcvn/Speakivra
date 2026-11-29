@@ -8,7 +8,7 @@ internal data class WordMatch(val tokens: List<String>, val matched: List<Boolea
     val matchPercent get() = if (tokens.isEmpty()) 0 else correct * 100 / tokens.size
     val incorrect get() = matched.count { !it }
     val percent get() = if (tokens.isEmpty()) 100 else (incorrect * 100f / tokens.size).toInt()
-    val canContinue get() = hasResult && tokens.isNotEmpty() && incorrect * 100 < tokens.size * 60
+    val canContinue get() = hasResult && tokens.isNotEmpty() && incorrect * 100 <= tokens.size * 60
 }
 
 private data class MatchPart(val value: String, val owner: Int)

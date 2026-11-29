@@ -143,7 +143,7 @@ internal fun HotelConversationScreen(lesson: Lesson, turnIndex: Int, translation
                 color = p.coral, fontSize = 12.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.border(1.dp, p.coral, RoundedCornerShape(18.dp)).padding(horizontal = 10.dp, vertical = 5.dp))
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        PracticePanes(question = {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Box(Modifier.size(32.dp).background(p.peach, CircleShape)
@@ -174,13 +174,14 @@ internal fun HotelConversationScreen(lesson: Lesson, turnIndex: Int, translation
                 OutlinedButton(onClick = onReply) { StudioIcon("speaker", Modifier.size(17.dp), p.coral); Spacer(Modifier.width(6.dp)); Text("Nghe mẫu") }
                 OutlinedButton(onClick = { onSpeed(when (speed) { 75 -> 100; 100 -> 125; else -> 75 }) }) { Text(speedLabel(speed)) }
             }
+        }, controls = {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Microphone(onSpeak, large = true, active = phase == "listening")
                 Text(captureLabel(phase, if (words.hasResult) "Chạm để nói lại" else "Chạm để trả lời"), color = p.muted, fontSize = 13.sp)
             }
             SpokenResult(learner, transcript, if (phase == "idle" && words.hasResult) allowed else null,
                 reference = if (phase == "idle") turn.reply else null)
-        }
+        })
         CoralButton(if (allowed) nextLabel else "Cần nói lại", enabled = allowed, chevron = false, onClick = onNext)
     }
 }

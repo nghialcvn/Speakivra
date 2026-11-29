@@ -27,3 +27,6 @@ internal fun nextUnfinishedQuestion(exercise: SpeakingExercise, completed: Set<S
     exercise.questions.indexOfFirst { it.id !in completed }.coerceAtLeast(0)
 internal fun extraTopicOpen(lessonId: String, load: (Lesson) -> LessonProgress): Boolean =
     Lessons.catalogue.firstOrNull { it.id == lessonId }?.let { topicIsOpen(it, Lessons.catalogue, load) } ?: false
+
+internal fun <T> passageSample(lines: List<T>, selected: Int, whole: Boolean, separator: String, text: (T) -> String): String =
+    if (whole) lines.joinToString(separator, transform = text) else text(lines[selected])

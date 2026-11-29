@@ -76,6 +76,12 @@ private fun canonical(tokens: List<String>): List<MatchAtom> {
     var index = 0
     while (index < parts.size && atoms.size < 512) {
         val part = parts[index]
+        val placePair = part.value + " " + parts.getOrNull(index + 1)?.value.orEmpty()
+        if (index + 1 < parts.size && placePair in spacedPlaceNames) {
+            atoms += MatchAtom(placePair.replace(" ", ""), setOf(part.owner, parts[index + 1].owner))
+            index += 2
+            continue
+        }
         val digits = part.value.replace(",", "")
         if (':' in digits) {
             val clock = digits.split(':')

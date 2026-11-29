@@ -6,6 +6,14 @@ import org.json.JSONObject
 import java.io.File
 
 class ExtraPracticeTest {
+    @org.junit.Test fun speakerFollowsSelectedSentenceAndWholeModeInBothLanguages() {
+        for ((lines, separator) in listOf(listOf("First.", "Second.", "Third.") to " ", listOf("甲。", "乙。", "丙。") to "")) {
+            org.junit.Assert.assertEquals(lines[1], passageSample(lines, 1, false, separator) { it })
+            org.junit.Assert.assertEquals(lines.joinToString(separator), passageSample(lines, 1, true, separator) { it })
+            org.junit.Assert.assertEquals(lines[2], passageSample(lines, 2, false, separator) { it })
+        }
+    }
+
     @Test fun screenshotPlaceNameUsesTheSharedWordThreshold() {
         val q = ExerciseQuestion("place", "Tôi đã đến Đà Nẵng hai lần.", listOf("I have visited Da Nang twice."))
         val result = evaluateExercise(q, "I have visited Diamond twice")
@@ -15,7 +23,7 @@ class ExtraPracticeTest {
         assertEquals(33, result.words.percent)
         assertEquals(listOf(true, true, true, false, false, true), result.words.matched)
         assertTrue(result.accepted)
-        assertTrue(evaluateExercise(q, "I have visited Đà Nẵng twice").accepted)
+        assertEquals(6, evaluateExercise(q, "I have visited Đà Nẵng twice").words.correct)
         assertFalse(evaluateExercise(q, "Diamond").accepted)
         val boundary = ExerciseQuestion("boundary", "", listOf("one two three four five"))
         assertTrue(evaluateExercise(boundary, "one two").accepted)

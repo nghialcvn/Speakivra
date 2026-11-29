@@ -106,12 +106,13 @@ internal class ChineseProgress(private val prefs: SharedPreferences) {
         return true
     }
     fun levelOpen(level: String, topics: List<ChineseTopic>): Boolean {
+        if (level in listOf("A1", "A2", "B1")) return true
         val previous = CourseLevels.prerequisite(level) ?: return true
         val required = topics.filter { it.level == previous }
         return required.size == 20 && required.all { prefs.getInt("lesson.${it.id}.rounds", 0) > 0 }
     }
     fun topicOpen(topic: ChineseTopic, topics: List<ChineseTopic>): Boolean {
-        if (prefs.getInt("lesson.${topic.id}.rounds", 0) > 0 || topic.starter || topic.level in listOf("FO", "HK")) return true
+        if (prefs.getInt("lesson.${topic.id}.rounds", 0) > 0 || (topic.starter && topic.level !in listOf("A1", "A2", "B1")) || topic.level in listOf("FO", "HK")) return true
         if (!levelOpen(topic.level, topics)) return false
         val peers = topics.filter { it.level == topic.level }
         val n = peers.indexOfFirst { it.id == topic.id }

@@ -4,17 +4,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SpeechNamesTest {
-    @Test fun placeContextOnlySelectsAnActualCompleteProviderAlternative() {
-        val reference = "I have visited Da Nang twice."
-        val wrong = "I have visited Diamond twice"
-        val actual = "I have visited Đà Nẵng twice"
-        assertEquals(actual, selectContextHypothesis(listOf(wrong, actual), null, reference))
-        assertEquals(wrong, selectContextHypothesis(listOf(wrong), null, reference))
-        assertEquals(wrong, selectContextHypothesis(listOf(wrong, "I have visited Da Nang three times"), null, reference))
-        assertTrue(matchWords(reference, actual).matched.all { it })
-        val hints = speechContextHints(null, "I have visited Đà Nẵng twice.")
-        assertTrue(reference in hints)
-        assertTrue("I have visited Đà Nẵng twice." in hints)
+    @Test fun accentedNamesPlacesAndActualProviderAlternatives() {
+        val ref = "I have visited Da Nang twice."
+        assertTrue("Đà Nẵng" in lessonNameHints(ref))
+        assertEquals("I have visited Danang twice", selectLessonHypothesis(
+            listOf("I have a v69 twice", "I have visited Danang twice"), listOf(ref), false, ""))
+        assertNull(selectLessonHypothesis(listOf("I have a v69 twice"), listOf(ref), false, ""))
+        assertNull(selectLessonHypothesis(listOf("I have visited Diamond twice"), listOf(ref), false, ""))
+        assertEquals("I have visited Đà Nẵng twice", selectLessonHypothesis(
+            listOf("I have visited Diamond twice", "I have visited Đà Nẵng twice"), listOf(ref), false, ""))
+        assertTrue(matchChinese("我叫Trần Nghĩa。", "我叫Tran Nghia").exact)
+        assertTrue(matchChinese("我去Đà Nẵng。", "我去Danang").exact)
+        assertEquals("Tran Nghia", selectLessonHypothesis(listOf("India", "Tran Nghia"),
+            listOf("我叫Trần Nghĩa。"), true, "我叫"))
     }
     @Test fun screenshotMismatchStillPassesAtSeventyFiveWithoutRewritingName() {
         val result = matchWords("My name is Nghĩa.", "my name is India")

@@ -77,7 +77,7 @@ private fun ExtraMicrophone(phase: String, prompt: String, onSpeak: () -> Unit) 
     }
 }
 @Composable
-private fun ExtraSpeed(speed: Int, onSpeed: (Int) -> Unit) {
+internal fun ExtraSpeed(speed: Int, onSpeed: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         ExtraOutline("${speedLabel(speed)} ⌄", onClick = { expanded = true })
@@ -93,88 +93,80 @@ internal fun PassagePracticeScreen(item: ReadingPassage, selected: Int, whole: B
     speed: Int, voice: VoiceChoice, learner: Learner, finalTranscript: String?, transcript: String,
     phase: String, status: String, onBack: () -> Unit, onSentence: (Int) -> Unit, onWhole: (Boolean) -> Unit,
     onSpeak: () -> Unit, onListen: (String) -> Unit, onSpeed: (Int) -> Unit, onTranslation: () -> Unit,
-    onNext: () -> Unit) {
+    onVoice: () -> Unit, onNext: () -> Unit) {
+    var showIpa by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
     val p = studio
     val sentence = item.sentences[selected]
     val result = matchWords(if (whole) item.english else sentence.english, finalTranscript)
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PageHeading("Luyện nói theo đoạn văn", "${item.level} • ${item.topic}", onBack)
         StudioProgress((selected + 1f) / item.sentences.size)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            TwoChoices("Từng câu", "Cả đoạn", !whole, { onWhole(!it) }, Modifier.fillMaxWidth())
+        PracticePanes(compact = true, question = {
             StudioCard(contentPadding = 10.dp, spacing = 4.dp) {
                 Text(item.title, fontSize = 21.sp, lineHeight = 26.sp, fontWeight = FontWeight.ExtraBold)
-                val annotated = buildAnnotatedString {
-                    var tokenOffset = 0
-                    item.sentences.forEachIndexed { index, part ->
-                        if (index > 0) append(" ")
-                        pushStringAnnotation("sentence", index.toString())
-                        pushStyle(SpanStyle(background = if (index == selected) p.coral.copy(alpha = .15f) else Color.Transparent))
-                        val tokens = matchWords(part.english, null).tokens
-                        val vocabularyRanges = (item.vocabulary.map { it.english } + "Cook dinner").flatMap { phrase ->
-                            Regex(Regex.escape(phrase), RegexOption.IGNORE_CASE).findAll(part.english).map { it.range }.toList()
+                if (whole) {
+                    Text(buildAnnotatedString {
+                        result.tokens.forEachIndexed { i, token ->
+                            if (i > 0) append(" ")
+                            val ink = if (!result.hasResult) p.ink else if (result.matched[i]) p.correctWord else p.incorrectWord
+                            withStyle(SpanStyle(color = ink)) { append(token) }
                         }
-                        var characterOffset = 0
-                        tokens.forEachIndexed { wordIndex, word ->
-                            if (wordIndex > 0) { append(" "); characterOffset++ }
-                            val inVocabulary = vocabularyRanges.any { characterOffset in it }
-                            val scoreIndex = if (whole) tokenOffset + wordIndex else wordIndex
-                            val scored = result.hasResult && (whole || index == selected)
-                            withStyle(SpanStyle(color = if (scored) {
-                                if (result.matched.getOrElse(scoreIndex) { false }) p.correctWord else p.incorrectWord
-                            } else if (inVocabulary) p.coral else p.ink,
-                                fontWeight = if (inVocabulary) FontWeight.Bold else FontWeight.Normal)) { append(word) }
-                            characterOffset += word.length
+                    }, fontSize = 17.sp)
+                    if (showIpa) {
+                        val context = androidx.compose.ui.platform.LocalContext.current
+                        val ipa = remember(item, voice.accent) {
+                            item.sentences.mapNotNull { IpaText.lookup(context, it.english, voice.accent) }
+                                .joinToString(" ") { it.removeSurrounding("/") }
                         }
-                        tokenOffset += tokens.size
-                        pop(); pop()
+                        if (ipa.isNotBlank()) IpaLabel("/$ipa/", Modifier.fillMaxWidth())
                     }
-                }
-                @Suppress("DEPRECATION")
-                ClickableText(annotated, style = MaterialTheme.typography.bodyLarge.copy(color = p.ink,
-                    fontSize = 16.sp, lineHeight = 23.sp), onClick = { offset ->
-                    annotated.getStringAnnotations("sentence", offset, offset).firstOrNull()?.let { onSentence(it.item.toInt()) }
-                }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Chọn câu trong đoạn văn" })
-                IpaLine(sentence.english, voice.accent, Modifier.fillMaxWidth())
-                if (translation) Text(sentence.vietnamese, color = p.muted, fontSize = 14.sp, lineHeight = 18.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-                var listenMenu by remember { mutableStateOf(false) }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Box {
-                        ExtraOutline("Nghe đoạn", speaker = true, onClick = { listenMenu = true })
-                        DropdownMenu(listenMenu, onDismissRequest = { listenMenu = false }) {
-                            DropdownMenuItem(text = { Text("Nghe cả đoạn") }, onClick = { listenMenu = false; onListen(item.english) })
-                            DropdownMenuItem(text = { Text("Nghe câu đang chọn") }, onClick = { listenMenu = false; onListen(sentence.english) })
+                    if (translation) Text(item.sentences.joinToString(" ") { it.vietnamese }, color = p.muted, fontSize = 14.sp)
+                } else item.sentences.forEachIndexed { index, part ->
+                    val tokens = matchWords(part.english, null).tokens
+                    val active = index == selected && !whole
+                    val marked = buildAnnotatedString {
+                        tokens.forEachIndexed { n, token ->
+                            if (n > 0) append(" ")
+                            val colour = if (result.hasResult && active) {
+                                if (result.matched.getOrElse(n) { false }) p.correctWord else p.incorrectWord
+                            } else p.ink
+                            withStyle(SpanStyle(color = colour)) { append(token) }
                         }
                     }
-                    ExtraSpeed(speed, onSpeed)
-                    ExtraOutline(if (translation) "Ẩn dịch" else "Hiện dịch", onTranslation)
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                        .background(if (active) p.coral.copy(alpha = .14f) else Color.Transparent)
+                        .clickable(enabled = !whole) { onSentence(index) }.padding(6.dp)) {
+                        Text(marked, fontSize = 17.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
+                        if (active && showIpa) IpaLine(part.english, voice.accent, Modifier.fillMaxWidth())
+                        if (translation && (whole || active)) Text(part.vietnamese, color = p.muted, fontSize = 14.sp)
+                    }
                 }
+                PracticePlaybackControls(speed, translation, { onListen(passageSample(item.sentences, selected, whole, " ") { it.english }) },
+                    onSpeed, onTranslation, if (whole) "Đoạn" else "Câu", { onWhole(!whole) }, phase == "idle")
             }
-            StudioCard(contentPadding = 8.dp, spacing = 4.dp) {
-                Text("Từ vựng & cụm từ", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, lineHeight = 19.sp)
-                item.vocabulary.chunked(2).forEach { pair ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        pair.forEach { vocab -> StudioCard(Modifier.weight(1f).clickable(role = Role.Button) { onListen(vocab.english) }, border = false, contentPadding = 6.dp, spacing = 2.dp) {
-                            Text(vocab.english, color = p.coral, fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 16.sp)
-                            Text(vocab.vietnamese, color = p.muted, fontSize = 12.sp, lineHeight = 15.sp)
-                        } }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                TextButton(onClick = { showIpa = !showIpa }) { Text(if (showIpa) "Ẩn phiên âm" else "Hiện phiên âm") }
+                TextButton(onClick = onVoice) { Text("Giọng đọc") }
+            }
+            PracticeDetails("Từ vựng & cụm từ") {
+                item.vocabulary.forEach { word ->
+                    Row(Modifier.fillMaxWidth().clickable { onListen(word.english) }.heightIn(min = 42.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(word.english, Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                        Text(word.vietnamese, Modifier.weight(1f), color = p.muted)
+                        StudioIcon("speaker", Modifier.size(20.dp), p.coral)
                     }
                 }
             }
-            ExtraMicrophone(phase, if (whole) "Chạm để đọc cả đoạn" else "Chạm để đọc câu đang chọn", onSpeak)
-            SpokenResult(learner, if (phase == "idle") finalTranscript.orEmpty() else transcript,
-                if (phase == "idle" && result.hasResult) result.canContinue else null,
-                reference = if (phase == "idle") { if (whole) item.english else sentence.english } else null)
+        }, controls = {
+            RecordStrip(phase, onSpeak)
+            if (result.hasResult) SpokenResult(learner, finalTranscript.orEmpty(), result.canContinue,
+                reference = if (whole) item.english else sentence.english)
             if (result.hasResult) Text("Khớp ${result.correct}/${result.tokens.size} từ · ${result.matchPercent}%", color = if (result.incorrect == 0) p.correctWord else p.incorrectWord, fontSize = 13.sp, lineHeight = 16.sp)
             if (status.isNotBlank() && (phase != "idle" || finalTranscript.isNullOrBlank())) Text(status, color = p.muted, fontSize = 12.sp, lineHeight = 15.sp)
-        }
-        if (!whole) {
-            CoralButton(if (result.canContinue && phase == "idle") "Câu tiếp theo" else "Luyện cả đoạn",
-                chevron = false, labelColor = if (p == NeonStudio) Color(0xFF071B3F) else null,
-                onClick = { if (result.canContinue && phase == "idle") onNext() else onWhole(true) })
-        } else CoralButton(if (result.canContinue && phase == "idle") "Hoàn thành đoạn văn" else "Cần nói lại",
-            enabled = result.canContinue && phase == "idle", chevron = false,
-            labelColor = if (p == NeonStudio) Color(0xFF071B3F) else null, onClick = onNext)
+        })
+        if (result.hasResult) CoralButton(if (!result.canContinue) "Cần nói lại" else if (whole) "Hoàn thành đoạn văn" else "Câu tiếp theo",
+            enabled = result.canContinue && phase == "idle", onClick = onNext)
     }
 }
 @Composable
@@ -189,7 +181,7 @@ internal fun SpeakingExerciseScreen(item: SpeakingExercise, selected: Int, compl
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PageHeading("Tiếng Anh nói thế nào?", "${item.level} • ${item.topic} • Câu ${selected + 1}/${item.questions.size}", onBack)
         StudioProgress((selected + 1f) / item.questions.size)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        PracticePanes(compact = true, question = {
             item.questions.forEachIndexed { index, row ->
                 val active = index == selected
                 val saved = row.id in completed && !active
@@ -225,26 +217,24 @@ internal fun SpeakingExerciseScreen(item: SpeakingExercise, selected: Int, compl
                         }
                 }
             }
-            ExtraMicrophone(phase, if (accepted) "Chạm để nói lại" else "Chạm để trả lời", onSpeak)
-            SpokenResult(learner, if (phase == "idle") finalTranscript.orEmpty() else transcript,
-                if (phase == "idle" && !finalTranscript.isNullOrBlank()) accepted else null,
-                reference = if (phase == "idle") evaluation.reference else null)
-            if (!finalTranscript.isNullOrBlank() && phase == "idle") Row(
-                Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically) {
-                if (accepted) StudioIcon("check", Modifier.size(19.dp).padding(end = 4.dp), p.correctWord)
-                Text(if (accepted) "Đạt ngưỡng chuyển câu" else "Sai trên 60% số từ. Hãy nghe và thử lại nhé.",
-                    color = if (accepted) p.correctWord else p.incorrectWord, fontSize = 13.sp, lineHeight = 16.sp)
+        }, controls = {
+            RecordStrip(phase, onSpeak)
+            if (!finalTranscript.isNullOrBlank() && phase == "idle") {
+                SpokenResult(learner, finalTranscript, accepted, reference = evaluation.reference) {
+                    Text("Khớp ${evaluation.words.correct}/${evaluation.words.tokens.size} từ · ${evaluation.words.matchPercent}%",
+                        color = if (accepted) p.correctWord else p.incorrectWord, fontSize = 13.sp)
+                    Text(if (accepted) "✓ Có thể chuyển câu" else "Hãy nghe mẫu và nói lại nhé", fontSize = 13.sp)
+                }
             }
             if (status.isNotBlank() && (phase != "idle" || finalTranscript.isNullOrBlank())) Text(status, color = p.muted, fontSize = 12.sp, lineHeight = 15.sp)
-        }
-        CoralButton(if (accepted) "Câu tiếp theo" else "Cần nói lại", enabled = accepted, chevron = false,
+        })
+        if (!finalTranscript.isNullOrBlank() && phase == "idle") CoralButton(if (accepted) "Câu tiếp theo" else "Cần nói lại", enabled = accepted, chevron = false,
             labelColor = if (p == NeonStudio) Color(0xFF071B3F) else null, onClick = onNext)
     }
 }
 
 @Composable
-private fun ExtraOutline(label: String, onClick: () -> Unit, speaker: Boolean = false, bulb: Boolean = false) {
+internal fun ExtraOutline(label: String, onClick: () -> Unit, speaker: Boolean = false, bulb: Boolean = false) {
     Row(Modifier.clip(RoundedCornerShape(8.dp))
         .border(1.dp, studio.border, RoundedCornerShape(8.dp))
         .clickable(role = Role.Button, onClick = onClick).heightIn(min = 32.dp)

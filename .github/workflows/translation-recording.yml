@@ -1,0 +1,112 @@
+name: Verify translation recording
+on:
+  push:
+    branches: [feat/translation-recording]
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      VARIANT: debug
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Prepare Android SDK
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          fi
+          test -n "$SDKMANAGER" && test -x "$SDKMANAGER"
+          "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-read-only: false
+      - name: Test, lint and build once
+        env:
+          UI_CHECK: true
+        run: |
+          UI_TASKS=()
+          if [ "$UI_CHECK" = true ]; then UI_TASKS=(:app:assembleDebugAndroidTest); fi
+          # Maven Central can intermittently return HTTP 429 on fresh runners.
+          # Retry only that transient infrastructure error, not compilation or tests.
+          for attempt in 1 2 3; do
+            if gradle --no-daemon -PuiTestBuildType=debug ":app:test${VARIANT^}UnitTest" ":app:lint${VARIANT^}" ":app:assemble${VARIANT^}" "${UI_TASKS[@]}" > build-attempt.log 2>&1; then
+              cat build-attempt.log
+              break
+            fi
+            cat build-attempt.log
+            if ! grep -Eq 'status code 429|Too Many Requests' build-attempt.log || [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            sleep $((attempt * 12))
+          done
+      - name: Verify APK and create update metadata
+        run: |
+          mkdir -p dist
+          VERSION=$(python3 -c 'import json,os; print(json.load(open("app/build/outputs/apk/"+os.environ["VARIANT"]+"/output-metadata.json"))["elements"][0]["versionName"])')
+          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
+          cp "app/build/outputs/apk/$VARIANT/app-$VARIANT.apk" "dist/Speakivra-v$VERSION-$VARIANT.apk"
+          RELEASE_FLAG=()
+          if [ "$VARIANT" = release ]; then RELEASE_FLAG=(--release); fi
+          python3 scripts/apk_metadata.py "dist/Speakivra-v$VERSION-$VARIANT.apk" dist "${RELEASE_FLAG[@]}"
+      - name: Enable emulator acceleration for UI review
+        if: true
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Review approved screens on Android emulator
+        if: true
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          # Pin the previous patched stable engine while investigating native
+          # RenderThread exits in 37.3.10. Keep SwiftShader, Vulkan off and every test.
+          emulator-build: 16740729 # 37.2.13
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7_pro
+          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -no-boot-anim -camera-back none -grpc 8554
+          disable-animations: true
+          script: bash scripts/check_translation_recording.sh
+      - name: Upload UI review screenshots and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Speakivra-ui-review
+          path: |
+            ui-review/**
+            ui-test-output.txt
+            ui-diagnostics/**
+            firebase-emulators.log
+            firestore-debug.log
+            firebase-debug.log
+            ui-recognition-provider.txt
+            real-speech-provider-probe.txt
+            app/build/reports/tests/**
+            app/build/test-results/**
+            app/build/reports/androidTests/**
+            app/build/outputs/androidTest-results/**
+          if-no-files-found: warn
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: Speakivra-${{ env.VARIANT }}-verification
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7

@@ -84,7 +84,8 @@ class BrandRefreshUiTest {
         ui.onNodeWithText("Khớp 3/4 từ · 75%").assertIsDisplayed()
         ui.onNodeWithText("✓ Có thể chuyển câu").assertIsDisplayed()
         ui.onNodeWithText("Câu tiếp theo").assertIsEnabled()
-        ui.onNodeWithText("Mẹo luyện âm").assertDoesNotExist()
+        ui.onNodeWithText("Mẹo luyện âm").assertExists()
+        ui.onNodeWithText(lesson.phrases[2].tip, substring = false).assertDoesNotExist()
         shot(if (dark) "133-brand-practice-dark" else "132-brand-practice-light")
         ui.onNodeWithContentDescription("Nghe lại giọng vừa ghi").performTouchInput { click() }
         ui.runOnIdle { assertTrue(replayed) }

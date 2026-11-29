@@ -29,7 +29,7 @@ def api(path, method=None, payload=None):
 
 def main():
     meta = json.loads(Path("dist/speakivra-update.json").read_text())
-    tag = "v" + meta["versionName"] + "-beta"
+    tag = "v" + meta["versionName"]
     assert meta["applicationId"] == "com.nghialcvn.speakivra"
     assert int(meta["versionCode"]) > 0
     assert len(meta["apkSha256"]) == 64 and len(meta["signingCertificateSha256"]) == 64

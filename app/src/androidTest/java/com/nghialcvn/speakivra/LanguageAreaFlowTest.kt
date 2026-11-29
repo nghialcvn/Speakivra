@@ -70,7 +70,7 @@ class LanguageAreaFlowTest {
         shot("172-chinese-area-home-approved")
         ui.onNodeWithText("Tiếp tục học", substring = false).performScrollTo().performClick()
         ui.onNodeWithText("Chào hỏi và giới thiệu • 4/20").assertIsDisplayed()
-        ui.onNodeWithTag("zh-next").assertIsNotEnabled()
+        ui.onNodeWithTag("zh-next").assertDoesNotExist()
         assertEquals(enBefore, prefs.getString("lesson.greetings.learned_phrases", ""))
         assertEquals(days, prefs.getStringSet(CHECK_IN_DATES, emptySet()))
         assertEquals(learner.id, LearnerStore(ui.activity).all().single().id)
@@ -108,7 +108,7 @@ class LanguageAreaFlowTest {
         ui.onNodeWithTag("zh-hotel-HK-exercise").performScrollTo().performClick()
         ui.onNodeWithText("20 chủ đề • 500 câu nói • 120 lượt hội thoại").assertIsDisplayed()
         ui.onNodeWithTag("zh_hotel_hk_entry").performScrollTo().performClick()
-        ui.onNodeWithTag("zh-next").assertIsDisplayed().assertIsNotEnabled()
+        ui.onNodeWithTag("zh-next").assertDoesNotExist()
         shot("175-chinese-housekeeping-translation")
         repeat(3) { ui.onNodeWithContentDescription("Quay lại").performScrollTo().performClick() }
         ui.onNodeWithTag("zh-catalogue-readings").performScrollTo().performClick()

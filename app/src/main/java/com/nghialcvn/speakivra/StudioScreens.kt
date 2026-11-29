@@ -349,68 +349,52 @@ internal fun TwoChoices(first: String, second: String, selectedFirst: Boolean, o
 }
 @Composable
 internal fun PracticePlaybackControls(speed: Int, translation: Boolean, onListen: () -> Unit,
-    onSpeed: (Int) -> Unit, onTranslation: () -> Unit, sampleEnabled: Boolean = true) {
-    val p = studio
-    // Approved compact row: sample audio, current speed dropdown and translation.
-    // Only wrap for very narrow layouts or accessibility font scaling.
-    var speedMenuOpen by remember { mutableStateOf(false) }
-    BoxWithConstraints {
-        val split = maxWidth < 290.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
-        val controls: @Composable () -> Unit = {
-            Box {
-                Row(
-                    Modifier.clip(RoundedCornerShape(9.dp))
-                        .border(1.dp, p.border, RoundedCornerShape(9.dp))
-                        .clickable(role = Role.Button, onClick = { speedMenuOpen = true })
-                        .semantics { contentDescription = "Tốc độ đọc: ${speedLabel(speed)}" }
-                        .heightIn(min = 44.dp).padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(speedLabel(speed), color = p.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Text("⌄", color = p.coral, fontSize = 16.sp)
-                }
-                DropdownMenu(expanded = speedMenuOpen, onDismissRequest = { speedMenuOpen = false }) {
-                    listOf(75, 100, 125).forEach { value ->
-                        DropdownMenuItem(
-                            text = { Text(speedLabel(value), color = p.ink) },
-                            onClick = {
-                                speedMenuOpen = false
-                                onSpeed(value)
-                            },
-                            modifier = Modifier.semantics { selected = speed == value }
-                        )
-                    }
-                }
-            }
-            Box(Modifier.clip(RoundedCornerShape(9.dp))
-                .border(1.dp, p.border, RoundedCornerShape(9.dp))
-                .clickable(role = Role.Button, onClick = onTranslation)
-                .heightIn(min = 44.dp).padding(horizontal = 12.dp), Alignment.Center) {
-                Text(if (translation) "Ẩn dịch" else "Hiện dịch", fontSize = 12.sp)
-            }
+    onSpeed: (Int) -> Unit, onTranslation: () -> Unit, mode: String, onMode: () -> Unit,
+    sampleEnabled: Boolean = true) {
+    val shape = RoundedCornerShape(9.dp)
+    val description = when (mode) {
+        "Câu" -> "Nghe câu đang chọn"
+        "Đoạn" -> "Nghe cả đoạn"
+        else -> "Nghe mẫu"
+    }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(48.dp).clip(shape).border(1.dp, studio.border, shape)
+            .clickable(enabled = sampleEnabled, role = Role.Button, onClick = onListen)
+            .semantics { contentDescription = description }, Alignment.Center) {
+            StudioIcon("speaker", Modifier.size(23.dp), studio.coral)
         }
-        if (split) {
-            Column(
-                Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                SpeakerChip("Nghe mẫu", onListen, enabled = sampleEnabled)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    controls()
-                }
-            }
-        } else {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                SpeakerChip("Nghe mẫu", onListen, enabled = sampleEnabled)
-                controls()
-            }
+        ExtraSpeed(speed, onSpeed)
+        OutlinedButton(onClick = onTranslation, shape = shape) { Text(if (translation) "Ẩn dịch" else "Hiện dịch", fontSize = 13.sp) }
+        Box(Modifier.widthIn(min = 48.dp).height(46.dp).clip(shape).background(Color(0xFF7936D8))
+            .clickable(role = Role.Button, onClick = onMode)
+            .semantics { stateDescription = when (mode) { "A" -> "Tự động"; "M" -> "Thủ công"; else -> mode } }
+            .padding(horizontal = 7.dp), Alignment.Center) { Text(mode, color = Color.White, fontWeight = FontWeight.Bold) }
+    }
+}
+
+@Composable
+internal fun PracticeDetails(title: String, content: @Composable ColumnScope.() -> Unit) {
+    var expanded by androidx.compose.runtime.saveable.rememberSaveable(title) { mutableStateOf(false) }
+    StudioCard(color = if (title == "Mẹo luyện âm") studio.mint else studio.card, contentPadding = 9.dp) {
+        Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { expanded = !expanded }.heightIn(min = 36.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StudioIcon(if (title == "Mẹo luyện âm") "bulb" else "book", Modifier.size(21.dp), studio.coral)
+            Text(title, Modifier.weight(1f), fontWeight = FontWeight.Bold)
+            Text(if (expanded) "⌃" else "⌄")
         }
+        if (expanded) Column(Modifier.heightIn(max = 150.dp).verticalScroll(rememberScrollState()), content = content)
+    }
+}
+
+@Composable
+internal fun RecordStrip(phase: String, onSpeak: () -> Unit, prompt: String = "Chạm để nói") {
+    Row(Modifier.fillMaxWidth().brandPanel(radius = 14).clickable(role = Role.Button, onClick = onSpeak)
+        .padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        IllustratedRecordingButton(onSpeak, phase == "listening", Modifier.size(48.dp))
+        Text(captureLabel(phase, prompt), Modifier.weight(1f), fontWeight = FontWeight.Bold)
+        if (phase == "listening") DecorativeWave()
     }
 }
 @Composable
@@ -426,8 +410,25 @@ internal fun SpeakerChip(label: String, onClick: () -> Unit, modifier: Modifier 
     }
 }
 @Composable
-internal fun IllustratedRecordingButton(onClick: () -> Unit, active: Boolean) {
-    Box(Modifier.size(110.dp).clip(CircleShape)
+internal fun ColumnScope.PracticePanes(
+    compact: Boolean = false,
+    question: @Composable ColumnScope.() -> Unit,
+    controls: @Composable ColumnScope.() -> Unit
+) {
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        val controlsHeight = maxHeight * .48f
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp), content = question)
+            Column(Modifier.fillMaxWidth().then(if (compact) Modifier.heightIn(max = controlsHeight) else Modifier.height(controlsHeight)).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp), content = controls)
+        }
+    }
+}
+
+@Composable
+internal fun IllustratedRecordingButton(onClick: () -> Unit, active: Boolean, modifier: Modifier = Modifier) {
+    Box(modifier.size(110.dp).clip(CircleShape)
         .clickable(role = Role.Button, onClick = onClick)
         .semantics { contentDescription = if (active) "Kết thúc lượt nói" else "Nói và nhận dạng" },
         contentAlignment = Alignment.Center) {
@@ -515,8 +516,7 @@ internal fun PracticeScreen(lesson: Lesson, progress: LessonProgress, automatic:
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         PageHeading("Luyện nghe & nói", "${lessonLabel(lesson)} • Câu ${progress.phrase + 1}/${lesson.phrases.size}", onBack)
         StudioProgress((progress.phrase + 1f) / lesson.phrases.size)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            TwoChoices("Tự động", "Thủ công", automatic, onMode, Modifier.fillMaxWidth())
+        PracticePanes(compact = true, question = {
             StudioCard {
                 val colored = buildAnnotatedString {
                     wordMatch.tokens.forEachIndexed { index, word ->
@@ -530,39 +530,27 @@ internal fun PracticeScreen(lesson: Lesson, progress: LessonProgress, automatic:
                 if (translation) Text(if (englishOnly) EnglishStudy.explanation(phrase.english) else phrase.vietnamese,
                     textAlign = TextAlign.Center, color = p.muted,
                     fontSize = 16.sp, modifier = Modifier.fillMaxWidth())
-                PracticePlaybackControls(speed, translation, onListen, onSpeed, onTranslation)
+                PracticePlaybackControls(speed, translation, onListen, onSpeed, onTranslation, if (automatic) "A" else "M", { onMode(!automatic) }, capturePhase == "idle")
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(15.dp)) {
-                    IllustratedRecordingButton(onSpeak, active = capturePhase == "listening")
-                }
-                Text(captureLabel(capturePhase, if (wordMatch.hasResult) "Chạm để nói lại" else "Chạm để nói"), fontSize = 15.sp, color = p.muted)
-            }
+            PracticeDetails("Mẹo luyện âm") { Text(if (englishOnly) EnglishStudy.pronunciationTip(phrase.english) else phrase.tip) }
+        }, controls = {
+            RecordStrip(capturePhase, onSpeak, if (wordMatch.hasResult) "Chạm để nói lại" else "Chạm để nói")
             val resultFooter: @Composable () -> Unit = {
                 if (wordMatch.hasResult) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Khớp ${wordMatch.correct}/${wordMatch.tokens.size} từ · ${wordMatch.matchPercent}%", color = if (wordMatch.canContinue) p.correctWord else p.incorrectWord, fontSize = if (p == NeonStudio) 13.sp else 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     Text(if (wordMatch.canContinue) "✓ Có thể chuyển câu" else "Hãy nghe mẫu và nói lại nhé", color = if (wordMatch.canContinue) p.correctWord else p.ink, fontSize = if (p == NeonStudio) 13.sp else 12.sp, modifier = Modifier.weight(1f))
                 }
             }
-            SpokenResult(learner, if (capturePhase == "listening" && transcript.isBlank()) "Đang ghi âm…" else transcript,
+            if (wordMatch.hasResult) SpokenResult(learner, if (capturePhase == "listening" && transcript.isBlank()) "Đang ghi âm…" else transcript,
                 if (wordMatch.hasResult && capturePhase == "idle") wordMatch.canContinue else null,
                 reference = if (capturePhase == "idle") wordMatch.tokens.joinToString(" ") else null,
                 footer = if (p != NeonStudio) resultFooter else null)
-            if (p == NeonStudio || !wordMatch.canContinue) StudioCard(color = p.mint, border = p == NeonStudio) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StudioIcon("bulb", Modifier.size(27.dp), if (p == NeonStudio) NeonLook.cyan else p.green)
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("Mẹo luyện âm", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                        Text(if (englishOnly) EnglishStudy.pronunciationTip(phrase.english) else phrase.tip, fontSize = 14.sp)
-                    }
-                }
-            }
             if (p == NeonStudio) resultFooter()
-            Text("Đối chiếu từ nhận dạng, chưa chấm phát âm.", fontSize = 12.sp, color = p.muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            if (wordMatch.hasResult) Text("Đối chiếu từ nhận dạng, chưa chấm phát âm.", fontSize = 12.sp, color = p.muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             if (capturePhase != "idle" || status.contains("không cung cấp âm thanh") || (!wordMatch.hasResult && status != "Nhấn Nghe mẫu để bắt đầu")) Text(status, fontSize = 12.sp, color = p.muted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        }
+        })
         val allowed = wordMatch.canContinue && capturePhase == "idle"
-        CoralButton(if (!allowed) "Cần nói lại" else if (progress.phrase == lesson.phrases.lastIndex) "Sang hội thoại" else "Câu tiếp theo", enabled = allowed, chevron = allowed, onClick = onNext)
+        if (wordMatch.hasResult) CoralButton(if (!allowed) "Cần nói lại" else if (progress.phrase == lesson.phrases.lastIndex) "Sang hội thoại" else "Câu tiếp theo", enabled = allowed, chevron = allowed, onClick = onNext)
     }
 }
 @Composable

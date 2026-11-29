@@ -144,7 +144,8 @@ class AdvancedCurriculumFlowTest {
         ui.onNodeWithText(lesson.phrases.first().english, substring = false).assertExists()
         ui.onNodeWithContentDescription("Phiên âm IPA").assertExists()
         shot("107-c1-sustained-response")
-        ui.onNodeWithText("Nghe mẫu", substring = false).performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Mẹo luyện âm").performScrollTo()
+        ui.onNodeWithContentDescription("Nghe mẫu").performScrollTo().assertIsDisplayed()
         ui.onNodeWithContentDescription("Nói và nhận dạng").performScrollTo().assertIsDisplayed()
         shot("109-c1-practice-controls")
     }

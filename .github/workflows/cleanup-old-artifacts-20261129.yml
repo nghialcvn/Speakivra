@@ -1,0 +1,203 @@
+name: One-time Speakivra artifact cleanup
+on:
+  push:
+    branches: [maintenance/artifact-cleanup-20261129]
+    paths: ['.github/workflows/cleanup-old-artifacts-20261129.yml']
+  workflow_dispatch:
+permissions:
+  actions: write
+  contents: read
+concurrency:
+  group: one-time-artifact-cleanup
+  cancel-in-progress: false
+jobs:
+  cleanup:
+    if: github.repository == 'nghialcvn/Speakivra' && github.ref == 'refs/heads/maintenance/artifact-cleanup-20261129'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Inventory, protect recent builds, and delete obsolete CI artifacts only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, re, time
+          from urllib.request import Request, urlopen
+          from urllib.error import HTTPError
+          from urllib.parse import urlencode
+
+          repo = "nghialcvn/Speakivra"
+          assert os.environ["GITHUB_REPOSITORY"].lower() == repo.lower()
+          base = "https://api.github.com/repos/" + repo
+          headers = {
+              "Authorization": "Bearer " + os.environ["GH_TOKEN"],
+              "Accept": "application/vnd.github+json",
+              "X-GitHub-Api-Version": "2022-11-28",
+          }
+          def api(path, method="GET"):
+              assert path.startswith("/actions/") or (method == "GET" and path.startswith("/releases?"))
+              if method == "DELETE":
+                  assert re.fullmatch(r"/actions/artifacts/[0-9]+", path)
+              req = Request(base+path, headers=headers, method=method)
+              with urlopen(req, timeout=40) as response:
+                  raw = response.read()
+                  return json.loads(raw) if raw else None
+
+          def paged(path, key):
+              out = {}
+              for page in range(1, 101):
+                  sep = "&" if "?" in path else "?"
+                  payload = api(path+sep+urlencode({"per_page":100,"page":page}))
+                  batch = payload[key]
+                  for item in batch:
+                      out[item["id"]] = item
+                  if len(batch)<100:
+                      return list(out.values())
+              raise RuntimeError("Pagination safety limit reached; no deletion attempted")
+
+          def build_run(r):
+              name = str(r.get("name",""))
+              branch = str(r.get("head_branch") or "")
+              if branch.startswith(("promo/","maintenance/")):
+                  return False
+              if re.search(r"export|audit|archive|backup|promo|screenshot",name,re.I):
+                  return False
+              if project == "MOD-Report":
+                  return name == "Build MOD APK"
+              if project == "WReward":
+                  return name == "Build WReward Windows"
+              if project == "AI-Coding-Center":
+                  return name in ("Build Android APK","Build Windows EXE","Test AI Coding Center")
+              if project == "Speakivra":
+                  # Never delete outputs of unpublished release candidates.
+                  if branch.startswith("release/") or name.startswith("Publish"):
+                      match = re.search(r"v(\d+\.\d+\.\d+)",branch,re.I)
+                      if not match or match.group(1) not in published_versions:
+                          return False
+                  return bool(re.match(r"^(Android APK|Verify |Review |Publish approved |Publish reviewed APK)",name,re.I))
+              return False
+
+          def normal_ci_artifact(a):
+              name = str(a.get("name","")).lower()
+              if re.search(r"promo|archive|source|export|audit|backup|keystore|secret|credential|signing|proof",name):
+                  return False
+              if project == "MOD-Report":
+                  return name in ("mod-report-release-apk","mod-report-debug-apk")
+              if project == "WReward":
+                  return bool(re.fullmatch(r"wreward-(?:[0-9.]+-qt-win64-[0-9]+|build-diagnostics-[0-9]+)",name))
+              if project == "AI-Coding-Center":
+                  return bool(re.fullmatch(r"ai-coding-center-(?:android|windows|test|build)(?:[-_][a-z0-9._-]+)?",name))
+              if project == "Speakivra":
+                  return bool(re.fullmatch(r"speakivra-(?:debug-verification|release-verification|ui-review|debug-apk|ui-test|test-results|android-debug|build-diagnostics)(?:[-_][a-z0-9._-]+)?",name))
+              return False
+
+          project = repo.split("/")[-1]
+          published_versions = set()
+          if project == "Speakivra":
+              for page in range(1,21):
+                  batch = api("/releases?"+urlencode({"per_page":100,"page":page}))
+                  for release in batch:
+                      tag = re.fullmatch(r"v(\d+\.\d+\.\d+)(?:-beta)?", release.get("tag_name",""),re.I)
+                      if tag and not release.get("draft") and any(str(a.get("name","")).lower().endswith(".apk") for a in release.get("assets",[])):
+                          published_versions.add(tag.group(1))
+                  if len(batch)<100:
+                      break
+              else:
+                  raise RuntimeError("Release pagination safety limit reached")
+          print("Published versions protected as release assets:",sorted(published_versions),flush=True)
+
+          artifacts = paged("/actions/artifacts", "artifacts")
+          runs = {r["id"]:r for r in paged("/actions/runs","workflow_runs")}
+          for a in artifacts:
+              rid = (a.get("workflow_run") or {}).get("id")
+              if rid and rid not in runs:
+                  try:
+                      runs[rid] = api("/actions/runs/"+str(rid))
+                  except HTTPError as e:
+                      if e.code != 404:
+                          raise
+
+          def recent_successes(items):
+              return sorted((r for r in items if r.get("status")=="completed" and r.get("conclusion")=="success"),
+                            key=lambda r:(r.get("created_at",""),r["id"]), reverse=True)[:3]
+          live_run_ids = {(a.get("workflow_run") or {}).get("id") for a in artifacts if not a.get("expired")}
+          # Protect the last three successful runs overall, last three actual builds,
+          # and last three successful builds that still have downloadable artifacts.
+          protected = {r["id"] for r in recent_successes(runs.values())}
+          protected.update(r["id"] for r in recent_successes(r for r in runs.values() if build_run(r)))
+          protected.update(r["id"] for r in recent_successes(r for r in runs.values() if build_run(r) and r["id"] in live_run_ids))
+          # Preserve the latest three successful artifact-bearing runs per build platform/type.
+          # Release verification and debug verification are separate categories for Speakivra.
+          def category(r):
+              if project == "Speakivra":
+                  return "release" if str(r.get("head_branch") or "").startswith("release/") or str(r.get("name") or "").startswith("Publish") else "debug"
+              return r.get("name","")
+          relevant = [r for r in runs.values() if build_run(r) and r["id"] in live_run_ids]
+          for group in {category(r) for r in relevant}:
+              protected.update(r["id"] for r in recent_successes(r for r in relevant if category(r)==group))
+          eligible = []
+          kept = []
+          for a in artifacts:
+              rid = (a.get("workflow_run") or {}).get("id")
+              r = runs.get(rid)
+              if (a.get("expired") or not r or rid in protected or
+                  r.get("status") != "completed" or
+                  r.get("conclusion") not in ("success","failure","cancelled","timed_out") or
+                  not build_run(r) or not normal_ci_artifact(a)):
+                  kept.append(a)
+              else:
+                  eligible.append((a,r))
+          size = lambda xs: sum(int(a.get("size_in_bytes") or 0) for a in xs)
+          print("Protected run IDs:",sorted(protected),flush=True)
+          print("Before:",len(artifacts),"artifacts,",size(artifacts),"bytes",flush=True)
+          print("Planned deletion:",len(eligible),"artifacts,",size([a for a,r in eligible]),"bytes",flush=True)
+          deleted = []
+          errors = []
+          checked_runs = {}
+          for a,r in eligible:
+              rid = r["id"]
+              try:
+                  if rid not in checked_runs:
+                      current = api("/actions/runs/"+str(rid))
+                      checked_runs[rid] = (current.get("status")=="completed" and
+                          current.get("conclusion")==r.get("conclusion") and
+                          current.get("run_attempt")==r.get("run_attempt") and build_run(current))
+                  if not checked_runs[rid]:
+                      print("SKIP changed run",rid,a["id"],flush=True)
+                      continue
+                  api("/actions/artifacts/"+str(a["id"]), "DELETE")
+                  deleted.append(a)
+                  print("DELETED",a["id"],a["name"],a.get("size_in_bytes"),"bytes; run",rid,flush=True)
+                  time.sleep(0.15)
+              except HTTPError as e:
+                  if e.code == 404:
+                      print("SKIP already absent",a["id"],flush=True)
+                  else:
+                      errors.append((a["id"],e.code))
+                      print("ERROR",a["id"],e.code,flush=True)
+                      if e.code in (401,403,429):
+                          break
+          after = paged("/actions/artifacts","artifacts")
+          remaining_ids = {a["id"] for a in after}
+          still_present = [a["id"] for a in deleted if a["id"] in remaining_ids]
+          summary = {
+              "before_count":len(artifacts), "before_bytes":size(artifacts),
+              "planned_count":len(eligible), "deleted_count":len(deleted),
+              "deleted_bytes":size(deleted), "after_count":len(after), "after_bytes":size(after),
+              "protected_run_ids":sorted(protected), "errors":errors,
+              "deleted_ids_still_present":still_present,
+          }
+          print("CLEANUP_RESULT="+json.dumps(summary),flush=True)
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a",encoding="utf-8") as f:
+              f.write("## Speakivra artifact cleanup\n\n")
+              f.write("| Metric | Value |\n|---|---:|\n")
+              for key in ("before_count","before_bytes","planned_count","deleted_count","deleted_bytes","after_count","after_bytes"):
+                  f.write(f"| {key} | {summary[key]} |\n")
+              f.write("\nProtected runs: "+", ".join(map(str,sorted(protected)))+"\n\n")
+              f.write("Only old CI artifacts in this repository were eligible. No workflow runs, release assets, branches or sources were deleted.\n")
+              f.write("\nErrors: "+str(errors)+"; still present: "+str(still_present)+"\n")
+          if errors or still_present:
+              raise SystemExit(1)
+          PY

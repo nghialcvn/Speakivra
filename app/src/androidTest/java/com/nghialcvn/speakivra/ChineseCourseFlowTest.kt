@@ -93,7 +93,7 @@ class ChineseCourseFlowTest {
         ui.onNodeWithTag("zh_a1_greetings").performScrollTo().performClick()
         ui.onNodeWithTag("zh-mode-exercise").performClick()
         ui.onNodeWithText("Bạn tên là gì?").assertExists()
-        ui.onNodeWithTag("zh-next").assertIsNotEnabled()
+        ui.onNodeWithTag("zh-next").assertDoesNotExist()
     }
     @Test fun darkLargeFontConversationAndReadingHavePinyinAndVisibleNext() {
         render(dark = true, font = 1.5f)

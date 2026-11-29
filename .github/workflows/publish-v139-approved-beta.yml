@@ -8,9 +8,10 @@ permissions:
   contents: read
 concurrency:
   group: publish-reviewed-apk
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   build:
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:

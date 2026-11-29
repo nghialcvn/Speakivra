@@ -3,6 +3,11 @@ package com.nghialcvn.speakivra
 /** Installed-version notes are bundled with that APK, independent of a newer online release. */
 internal object InstalledReleaseNotes {
     private val notes = mapOf(
+        "1.3.9" to listOf(
+            "speaker" to "Sửa điều kiện chuyển câu ở Tiếng Anh nói thế nào: đúng 4/6 từ được tiếp tục",
+            "check" to "Thống nhất nút chuyển câu và lưu tiến độ: chỉ chặn khi sai trên 60% số từ",
+            "chat" to "Bổ sung toàn câu vào ngữ cảnh nhận dạng tên riêng và địa danh",
+            "info" to "Từ nhận sai tiếp tục hiển thị đỏ dù đã đủ ngưỡng chuyển câu"),
         "1.3.8" to listOf(
             "speaker" to "Thanh mic gọn cho Tiếng Anh nói thế nào? và Việt → Trung. Sau khi trả lời, nghe lại giọng vừa thu trong thẻ kết quả.",
             "book" to "Danh sách câu Việt → Trung có gợi ý, nghe đáp án và nhập chữ Hán."),

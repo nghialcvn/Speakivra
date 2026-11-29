@@ -3,6 +3,11 @@ package com.nghialcvn.speakivra
 /** Installed-version notes are bundled with that APK, independent of a newer online release. */
 internal object InstalledReleaseNotes {
     private val notes = mapOf(
+        "1.3.9" to listOf(
+            "speaker" to "Sửa điều kiện chuyển câu ở Tiếng Anh nói thế nào: đúng 4/6 từ được tiếp tục",
+            "check" to "Thống nhất nút chuyển câu và lưu tiến độ theo ngưỡng: chỉ chặn khi sai trên 60% số từ",
+            "chat" to "Bổ sung ngữ cảnh câu học cho nhận dạng tên và địa danh như Đà Nẵng / Da Nang",
+            "info" to "Giữ màu đỏ ở từ nhận sai dù đã đủ ngưỡng chuyển câu"),
         "1.3.4" to listOf(
             "book" to "Sửa chuyển tab Bài học và Luyện nói tiếng Trung",
             "speaker" to "Micro chuyển động nhẹ khi ghi âm",

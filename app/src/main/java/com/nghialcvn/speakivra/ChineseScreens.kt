@@ -250,6 +250,26 @@ internal fun ChineseCourseScreen(preferences: SharedPreferences, learner: Learne
                 Text("Hoàn thành ${levelTopics.count { store.finished(it) }}/${levelTopics.size} chủ đề", color = studio.muted)
                 AchievementSummary(levelTopics.sumOf { store.diamonds(it) })
                 levelTopics.forEachIndexed { n, value ->
+                    if (level in listOf("A1", "A2", "B1")) {
+                        val open = store.topicOpen(value, topics)
+                        StudioCard(Modifier.fillMaxWidth().clickable(enabled = open) {
+                            topicId = value.id
+                            packId = ""
+                            mode = directMode
+                            item = store.firstPending(value, directMode)
+                            preferences.edit().putString("zh.active_lesson", value.id).apply()
+                        }.testTag(value.id)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                StudioIcon(if (open) "book" else "lock", Modifier.size(22.dp), if (open) studio.purple else studio.muted)
+                                Column(Modifier.weight(1f)) {
+                                    Text("Bài ${n + 1}", fontWeight = FontWeight.Bold, color = if (open) studio.ink else studio.muted)
+                                    Text(if (open) value.title else "Hoàn thành bài $n để mở", color = studio.muted)
+                                }
+                                if (open) Text("›", color = studio.muted)
+                            }
+                        }
+                        return@forEachIndexed
+                    }
                     StudioCard(Modifier.fillMaxWidth().clickable(enabled = store.topicOpen(value, topics)) { topicId = value.id; packId = ""; mode = directMode; item = store.firstPending(value, directMode); preferences.edit().putString("zh.active_lesson", value.id).apply() }.testTag(value.id)) {
                         Text("${n + 1}. ${value.title}", fontWeight = FontWeight.ExtraBold)
                         Text(value.readingTitle, color = studio.muted)
@@ -356,13 +376,6 @@ internal fun ChineseCourseScreen(preferences: SharedPreferences, learner: Learne
                             }, label = { Text(speedLabel(value)) }) }
                             TextButton(onClick = { clearSpeech(); voiceDialog = true }) { Text("Giọng đọc") }
                         }
-                        if (mode == "read") {
-                            Text(topic.readingTitle, fontWeight = FontWeight.Bold)
-                            if (!wholeReading) lines.forEachIndexed { n, part ->
-                                Text(part.hanzi, Modifier.fillMaxWidth().clickable { clearSpeech(); item = n }.padding(4.dp),
-                                    color = if (n == index) studio.coral else studio.ink)
-                            }
-                        }
                         if (mode == "chat") {
                             val prompt = topic.turns[index].prompt
                             StudioCard {
@@ -380,7 +393,23 @@ internal fun ChineseCourseScreen(preferences: SharedPreferences, learner: Learne
                             TextButton(onClick = { reveal = !reveal }) { Text(if (reveal) "Ẩn đáp án gợi ý" else "Xem đáp án gợi ý") }
                         }
                         if (mode != "exercise" || reveal) StudioCard {
-                            if (finalTranscript == null) ChineseText(line, showPinyin, showMeaning && mode != "exercise", centered = mode == "repeat")
+                            if (mode == "read") {
+                                Text(topic.readingTitle, fontSize = 23.sp, lineHeight = 29.sp, fontWeight = FontWeight.ExtraBold)
+                                val parts = if (wholeReading) listOf(line) else lines
+                                parts.forEachIndexed { n, part ->
+                                    val selected = !wholeReading && index == n
+                                    val detail = selected || wholeReading
+                                    Column(Modifier.fillMaxWidth()
+                                        .background(if (selected) studio.coral.copy(alpha = .14f) else androidx.compose.ui.graphics.Color.Transparent,
+                                            androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                                        .clickable(enabled = !wholeReading) { clearSpeech(); item = n }.padding(6.dp)) {
+                                        if (detail && finalTranscript != null) Text(chineseFeedback(reference, match), fontSize = 17.sp)
+                                        else Text(part.hanzi, fontSize = 17.sp, lineHeight = 24.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                                        if (detail && showPinyin) Text(if (finalTranscript != null) referencePinyin else part.pinyin, color = studio.purple, fontSize = 14.sp)
+                                        if (detail && showMeaning) Text(part.vietnamese, color = studio.muted, fontSize = 14.sp)
+                                    }
+                                }
+                            } else if (finalTranscript == null) ChineseText(line, showPinyin, showMeaning && mode != "exercise", centered = mode == "repeat")
                             else {
                                 Text(chineseFeedback(reference, match), fontSize = 26.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold)
                                 if (showPinyin) Text(referencePinyin, fontSize = 18.sp, lineHeight = 26.sp, color = studio.purple)

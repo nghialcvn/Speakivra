@@ -65,6 +65,11 @@ internal val ApprovedIpaFont = FontFamily(Font(R.font.ipa_serif_italic,
 internal fun IpaLine(english: String, accent: String = "US", modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val ipa = remember(english, accent) { IpaText.lookup(context, english, accent) } ?: return
+    IpaLabel(ipa, modifier)
+}
+
+@Composable
+internal fun IpaLabel(ipa: String, modifier: Modifier) {
     Text(ipa, modifier = modifier.semantics { contentDescription = "Phiên âm IPA" },
         fontSize = 14.sp, lineHeight = 19.sp, fontFamily = ApprovedIpaFont, fontWeight = FontWeight.Normal, letterSpacing = 0.sp,
         style = TextStyle(fontSynthesis = FontSynthesis.None),

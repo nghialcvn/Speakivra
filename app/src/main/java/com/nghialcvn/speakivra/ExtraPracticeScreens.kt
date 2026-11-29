@@ -93,7 +93,8 @@ internal fun PassagePracticeScreen(item: ReadingPassage, selected: Int, whole: B
     speed: Int, voice: VoiceChoice, learner: Learner, finalTranscript: String?, transcript: String,
     phase: String, status: String, onBack: () -> Unit, onSentence: (Int) -> Unit, onWhole: (Boolean) -> Unit,
     onSpeak: () -> Unit, onListen: (String) -> Unit, onSpeed: (Int) -> Unit, onTranslation: () -> Unit,
-    onNext: () -> Unit) {
+    onVoice: () -> Unit, onNext: () -> Unit) {
+    var showIpa by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
     val p = studio
     val sentence = item.sentences[selected]
     val result = matchWords(if (whole) item.english else sentence.english, finalTranscript)
@@ -103,15 +104,31 @@ internal fun PassagePracticeScreen(item: ReadingPassage, selected: Int, whole: B
         PracticePanes(compact = true, question = {
             StudioCard(contentPadding = 10.dp, spacing = 4.dp) {
                 Text(item.title, fontSize = 21.sp, lineHeight = 26.sp, fontWeight = FontWeight.ExtraBold)
-                var offset = 0
-                item.sentences.forEachIndexed { index, part ->
+                if (whole) {
+                    Text(buildAnnotatedString {
+                        result.tokens.forEachIndexed { i, token ->
+                            if (i > 0) append(" ")
+                            val ink = if (!result.hasResult) p.ink else if (result.matched[i]) p.correctWord else p.incorrectWord
+                            withStyle(SpanStyle(color = ink)) { append(token) }
+                        }
+                    }, fontSize = 17.sp)
+                    if (showIpa) {
+                        val context = androidx.compose.ui.platform.LocalContext.current
+                        val ipa = remember(item, voice.accent) {
+                            item.sentences.mapNotNull { IpaText.lookup(context, it.english, voice.accent) }
+                                .joinToString(" ") { it.removeSurrounding("/") }
+                        }
+                        if (ipa.isNotBlank()) IpaLabel("/$ipa/", Modifier.fillMaxWidth())
+                    }
+                    if (translation) Text(item.sentences.joinToString(" ") { it.vietnamese }, color = p.muted, fontSize = 14.sp)
+                } else item.sentences.forEachIndexed { index, part ->
                     val tokens = matchWords(part.english, null).tokens
                     val active = index == selected && !whole
                     val marked = buildAnnotatedString {
                         tokens.forEachIndexed { n, token ->
                             if (n > 0) append(" ")
-                            val colour = if (result.hasResult && (whole || active)) {
-                                if (result.matched.getOrElse(if (whole) offset + n else n) { false }) p.correctWord else p.incorrectWord
+                            val colour = if (result.hasResult && active) {
+                                if (result.matched.getOrElse(n) { false }) p.correctWord else p.incorrectWord
                             } else p.ink
                             withStyle(SpanStyle(color = colour)) { append(token) }
                         }
@@ -120,13 +137,16 @@ internal fun PassagePracticeScreen(item: ReadingPassage, selected: Int, whole: B
                         .background(if (active) p.coral.copy(alpha = .14f) else Color.Transparent)
                         .clickable(enabled = !whole) { onSentence(index) }.padding(6.dp)) {
                         Text(marked, fontSize = 17.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
-                        if (active) IpaLine(part.english, voice.accent, Modifier.fillMaxWidth())
+                        if (active && showIpa) IpaLine(part.english, voice.accent, Modifier.fillMaxWidth())
                         if (translation && (whole || active)) Text(part.vietnamese, color = p.muted, fontSize = 14.sp)
                     }
-                    offset += tokens.size
                 }
                 PracticePlaybackControls(speed, translation, { onListen(passageSample(item.sentences, selected, whole, " ") { it.english }) },
                     onSpeed, onTranslation, if (whole) "Đoạn" else "Câu", { onWhole(!whole) }, phase == "idle")
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                TextButton(onClick = { showIpa = !showIpa }) { Text(if (showIpa) "Ẩn phiên âm" else "Hiện phiên âm") }
+                TextButton(onClick = onVoice) { Text("Giọng đọc") }
             }
             PracticeDetails("Từ vựng & cụm từ") {
                 item.vocabulary.forEach { word ->

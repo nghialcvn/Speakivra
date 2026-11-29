@@ -732,7 +732,7 @@ private fun LearnerApp(updates: InAppUpdates, learner: Learner, studyLanguage: S
                             "passage" -> PassagePracticeScreen(passage, sentenceIndex, wholePassage, showTranslation,
                                 playbackSpeed, voiceChoice, learner, finalTranscript, transcript, capturePhase, status,
                                 onBack = { navigate("passages") },
-                                onSentence = { clearExtra(); sentenceIndex = it },
+                                onVoice = ::openVoiceSettings, onSentence = { clearExtra(); sentenceIndex = it },
                                 onWhole = { clearExtra(); wholePassage = it }, onSpeak = ::listen,
                                 onListen = { speak(it) }, onSpeed = ::selectSpeed,
                                 onTranslation = { showTranslation = !showTranslation }, onNext = {

@@ -166,7 +166,7 @@ class ChineseCourseFlowTest {
             shot("165-chinese-recognition-protocol-fixture")
             ui.onNodeWithTag("zh-next").performClick()
             ui.onNodeWithTag("zh-next").assertIsNotEnabled()
-            ui.onNodeWithContentDescription("Nghe lại giọng vừa ghi").assertDoesNotExist()
+            ui.onNodeWithContentDescription("Nghe lại giọng vừa ghi").assertIsNotEnabled()
             assertTrue(prefs.getString("lesson.zh_a1_greetings.learned_phrases", "")!!.contains("zh_a1_greetings_p01"))
         } finally {
             if (previous == "null" || previous.isBlank()) shell("settings delete secure voice_recognition_service")

@@ -169,14 +169,15 @@ jobs:
             app/build/reports/androidTests/**
             app/build/outputs/androidTest-results/**
           if-no-files-found: warn
-          retention-days: 7
+          retention-days: 3
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
+        if: success() && (inputs.ui_check || !(inputs.release || (github.event_name == 'push' && github.ref == 'refs/heads/release/v1.3.8-approved')))
         with:
           name: Speakivra-${{ env.VARIANT }}-verification
           path: dist/*
           if-no-files-found: error
-          retention-days: 7
+          # Only reviewed signed candidates need a longer promotion window.
+          retention-days: ${{ inputs.release && inputs.ui_check && 3 || 1 }}
       - name: Publish verified release APK directly
         if: (inputs.release || (github.event_name == 'push' && github.ref == 'refs/heads/release/v1.3.8-approved')) && !inputs.ui_check
         env:

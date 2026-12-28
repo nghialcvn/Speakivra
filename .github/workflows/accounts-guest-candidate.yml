@@ -3,6 +3,15 @@ on:
   push:
     branches: [feat/accounts-guest, feat/approved-brand-refresh, feat/approved-checkin-refinement, fix/compact-checkin-v126, feat/chinese-a1-a2-v127, feat/separate-language-full-chinese-v128, feat/approved-entry-typography-v129, feat/profile-first-v130, fix/mandarin-playback-controls, fix/english-spoken-exercise-threshold, fix/v138-spoken-threshold]
   workflow_dispatch:
+    inputs:
+      retain_review:
+        description: Keep UI evidence for explicit manual review and approved promotion
+        type: boolean
+        default: false
+      retain_apk:
+        description: Keep debug APK for manual device tests
+        type: boolean
+        default: false
 concurrency:
   group: android-apk-${{ github.ref }}
   cancel-in-progress: true
@@ -106,7 +115,7 @@ jobs:
           disable-animations: true
           script: bash scripts/run_android_ui_review.sh
       - name: Upload UI review screenshots and reports
-        if: always()
+        if: always() && inputs.retain_review
         uses: actions/upload-artifact@v4
         with:
           name: Speakivra-ui-review
@@ -126,7 +135,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 1
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
+        if: success() && inputs.retain_apk
         with:
           name: Speakivra-${{ env.VARIANT }}-verification
           path: dist/*

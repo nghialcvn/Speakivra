@@ -96,7 +96,7 @@ jobs:
           for file in dist/*.apk dist/speakivra-update.json; do
             cmp "$file" "$VERIFIED/$(basename "$file")"
           done
-          ids=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID/artifacts?per_page=100" --jq '.artifacts[] | select(.name == "Speakivra-release-verification") | .id')
+          ids=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID/artifacts?per_page=100" --jq '.artifacts[] | select(.name == "Speakivra-release-verification" or .name == "Speakivra-ui-review") | .id')
           for id in $ids; do
             [[ "$id" =~ ^[0-9]+$ ]]
             gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" --silent

@@ -124,11 +124,11 @@ jobs:
             app/build/reports/androidTests/**
             app/build/outputs/androidTest-results/**
           if-no-files-found: warn
-          retention-days: 7
+          retention-days: 1
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
           name: Speakivra-${{ env.VARIANT }}-verification
           path: dist/*
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 1

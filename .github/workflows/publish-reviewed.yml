@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
-      actions: read
+      actions: write
     steps:
       - uses: actions/checkout@v4
       - name: Validate the reviewed build and retrieve its APK
@@ -80,3 +80,25 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/update_release_index.py
+      - name: Remove published build artifact copies
+        if: success()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ inputs.reviewed_run }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_RUN_ID" =~ ^[0-9]+$ ]]
+          TAG="v$APP_VERSION-beta"
+          VERIFIED=$(mktemp -d)
+          gh release download "$TAG" --dir "$VERIFIED"
+          for file in dist/*.apk dist/speakivra-update.json; do
+            cmp "$file" "$VERIFIED/$(basename "$file")"
+          done
+          ids=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID/artifacts?per_page=100" --jq '.artifacts[] | select(.name == "Speakivra-release-verification") | .id')
+          for id in $ids; do
+            [[ "$id" =~ ^[0-9]+$ ]]
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" --silent
+            echo "Removed published build artifact $id"
+          done

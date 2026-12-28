@@ -10,6 +10,10 @@ on:
         description: 'Run optional emulator UI checks and capture screenshots before publishing'
         type: boolean
         default: false
+      retain_apk:
+        description: 'Keep a debug APK for manual testing (uses Artifact storage; default builds keep no APK)'
+        type: boolean
+        default: false
       virtual_mic_check:
         description: 'Verify virtual microphone input too (requires a working emulator audio input driver)'
         type: boolean
@@ -171,7 +175,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 3
       - uses: actions/upload-artifact@v4
-        if: success() && (inputs.ui_check || !(inputs.release || (github.event_name == 'push' && github.ref == 'refs/heads/release/v1.3.8-approved')))
+        if: success() && ((inputs.ui_check && (inputs.release || (github.event_name == 'push' && github.ref == 'refs/heads/release/v1.3.8-approved'))) || (inputs.retain_apk && !(inputs.release || (github.event_name == 'push' && github.ref == 'refs/heads/release/v1.3.8-approved'))))
         with:
           name: Speakivra-${{ env.VARIANT }}-verification
           path: dist/*
